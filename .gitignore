@@ -1,0 +1,53 @@
+# macOS & Xcode
+.DS_Store
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/
+*.kext/
+*.dSYM/
+
+# Build directories
+[Bb]uild/
+[Bb]uild-*/
+cmake-build-*/
+macos-samples/
+
+# Compiled / Intermediate files
+*.d
+*.slo
+*.lo
+*.o
+*.obj
+*.gch
+*.pch
+*.ilk
+*.pdb
+*.so
+*.dylib
+*.dll
+*.so.*
+*.a
+*.lib
+*.exe
+*.out
+*.app
+*.tmp
+*.log
+*.bak
+*.swp
+.cache/
+Testing/
+
+# Local SDK symlinks (Acidanthera Lilu & MacKernelSDK)
+/Lilu
+/MacKernelSDK
+/Lilu.kext
+
+# Downloaded & generated AMD firmware (Option A: fetched at build time)
+TurboAPU/Firmware/cache/
+TurboAPU/Firmware/generated/
+TurboAPU/Firmware/*.bin
+TurboAPU/Firmware/*.dat
+TurboAPU/Firmware/*.inc
+TurboAPU/Firmware/LICENSE.amdgpu

@@ -1,0 +1,397 @@
+//
+//  UserPatchEngine.cpp
+//  TurboAPU
+//
+//  Copyright (c) 2026 weachy.
+//  SPDX-License-Identifier: BSD-3-Clause
+//
+
+#include <Core/Controller.hpp>
+#include <Core/PatchUtils.hpp>
+#include <Headers/kern_mach.hpp>
+#include <Headers/kern_util.hpp>
+#include <Subsystems/UserSpace/DisplayPatches.hpp>
+#include <Subsystems/UserSpace/UserPatchEngine.hpp>
+#include <string.h>
+#include <sys/vnode.h>
+#ifdef KERNEL
+#include <IOKit/IOLib.h>
+#endif
+
+namespace TurboAPU::Subsystems::UserSpace {
+
+namespace {
+
+mach_vm_address_t gOrgCsValidatePage  = 0;
+mach_vm_address_t gOrgCsValidateRange = 0;
+mach_vm_address_t gOrgApfsVnopVerify  = 0;
+PagePatchCache gPageCache {};
+VnodeClassifier gVnodeClassifier {};
+DisplayPatches gDisplayPatches {};
+SharedCacheIdentity gSharedCacheId {};
+SubsystemStatus gStatus {"UserSpace", SubsystemHealth::Uninitialized, "none", 0, 0};
+
+#ifdef KERNEL
+/// APFS vnop_verify presents a file range with a data buffer, so the restore
+/// path needs a scratch copy of that buffer with our patched bytes put back.
+/// It is allocated once at hook installation: never inside the verify path.
+constexpr size_t kVerifyScratchBytes = 256U * 1024U;
+
+template <size_t SlotBytes, uint32_t NumSlots>
+struct ScratchBufferPool {
+    uint8_t* slots[NumSlots] {};
+    uint8_t* fallbackBuf {nullptr};
+    IOLock* fallbackLock {nullptr};
+    ScratchSlotAllocator<NumSlots> allocator {};
+    bool initialized {false};
+
+    bool init() {
+        if (initialized) {
+            return fallbackBuf != nullptr && fallbackLock != nullptr;
+        }
+        for (uint32_t i = 0; i < NumSlots; ++i) {
+            if (slots[i] == nullptr) {
+                slots[i] = static_cast<uint8_t*>(IOMalloc(SlotBytes));
+            }
+        }
+        if (fallbackBuf == nullptr) {
+            fallbackBuf = static_cast<uint8_t*>(IOMalloc(SlotBytes));
+        }
+        if (fallbackLock == nullptr) {
+            fallbackLock = IOLockAlloc();
+        }
+        initialized = (fallbackBuf != nullptr && fallbackLock != nullptr);
+        return initialized;
+    }
+
+    uint8_t* acquire(int& outSlot) {
+        outSlot = allocator.acquireSlot();
+        if (outSlot >= 0 && slots[outSlot] != nullptr) {
+            return slots[outSlot];
+        }
+        if (outSlot >= 0) {
+            allocator.releaseSlot(outSlot);
+            outSlot = -1;
+        }
+        if (fallbackBuf != nullptr && fallbackLock != nullptr) {
+            IOLockLock(fallbackLock);
+            return fallbackBuf;
+        }
+        return nullptr;
+    }
+
+    void release(int slot) {
+        if (slot >= 0) {
+            allocator.releaseSlot(slot);
+        } else if (fallbackLock != nullptr) {
+            IOLockUnlock(fallbackLock);
+        }
+    }
+};
+
+ScratchBufferPool<4096U, 16U> gCsPagePool {};
+ScratchBufferPool<kVerifyScratchBytes, 4U> gCsRangePool {};
+ScratchBufferPool<kVerifyScratchBytes, 4U> gVerifyPool {};
+uint32_t gVerifyShapeLogs {0};
+uint32_t gVerifyRestores {0};
+uint32_t gVerifyFallbacks {0};
+uint32_t gVerifyOversize {0};
+
+template <size_t SlotBytes, uint32_t NumSlots, typename Fn>
+bool withShadowOriginals(ScratchBufferPool<SlotBytes, NumSlots>& pool, void* vp, uint64_t rangeStart,
+                         const uint8_t* data, size_t size, uint32_t* restoredOut, Fn&& fn) {
+    if (!pool.initialized || vp == nullptr || data == nullptr || size == 0 || size > SlotBytes) {
+        return false;
+    }
+    int slot = -1;
+    uint8_t* scratch = pool.acquire(slot);
+    if (scratch == nullptr) {
+        return false;
+    }
+    memcpy(scratch, data, size);
+    const uint32_t restored = gPageCache.copyOriginalsForRange(
+        reinterpret_cast<uint64_t>(vp), rangeStart, data, size, scratch, SlotBytes);
+    bool handled = false;
+    if (restored > 0) {
+        fn(scratch);
+        if (restoredOut != nullptr) {
+            *restoredOut = restored;
+        }
+        handled = true;
+    }
+    pool.release(slot);
+    return handled;
+}
+#endif
+
+void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
+    if (vp == nullptr || pageData == nullptr) {
+        return;
+    }
+    const uint64_t tag = PagePatchCache::makePageTag(reinterpret_cast<uint64_t>(vp), pageOffset);
+
+    // CRITICAL: Always check recorded UBC sites first so evicted pages re-faulted
+    // from disk are re-patched in O(1) even after discoveryCompleted is true.
+    if (gPageCache.reapplyCachedSite(tag, pageData, 4096, reinterpret_cast<uint64_t>(vp), pageOffset)) {
+        return;
+    }
+
+    // Once discovery of all enabled patch groups has finished, unknown pages are
+    // skipped without any name lookup or 4KB signature scan (zero steady-state cost).
+    if (gPageCache.isDiscoveryCompleted()) {
+        return;
+    }
+
+    PatchTargetKind target {};
+    if (!gVnodeClassifier.classify(static_cast<vnode_t>(vp), target)) {
+        return;
+    }
+    if (gDisplayPatches.targetCompleted(target)) {
+        return;
+    }
+    const uint32_t patched = gDisplayPatches.scanAndPatchPage(target, tag, pageData, 4096, gPageCache,
+                                                              reinterpret_cast<uint64_t>(vp), pageOffset);
+    if (patched > 0) {
+        SYSLOG("TurboAPU", "UserPatchEngine: patched target=%u hits=%u completed=%d",
+               static_cast<uint32_t>(target), gDisplayPatches.totalHits(), gDisplayPatches.allCompleted() ? 1 : 0);
+        gDisplayPatches.logRuleState(target == PatchTargetKind::SharedCache ? "sharedcache" : "gldriver");
+        if (gDisplayPatches.allCoreCompleted()) {
+            gPageCache.setDiscoveryCompleted(true);
+            SYSLOG("TurboAPU", "UserPatchEngine: all core display patches completed (hits=%u, probes=%u)",
+                   gDisplayPatches.totalHits(), gVnodeClassifier.probeCount());
+        }
+    }
+}
+
+void wrapCsValidatePage(void* vp, void* pager, uint64_t offset, const void* data,
+                        int* validated, int* tainted, int* nx) {
+#ifdef KERNEL
+    if (gOrgCsValidatePage != 0 && vp != nullptr && data != nullptr && (offset & 4095ULL) == 0) {
+        const uint64_t tag = PagePatchCache::makePageTag(reinterpret_cast<uint64_t>(vp), offset);
+        if (gPageCache.findCachedSite(tag, reinterpret_cast<uint64_t>(vp), offset) != nullptr &&
+            withShadowOriginals(gCsPagePool, vp, offset, static_cast<const uint8_t*>(data), 4096U, nullptr,
+                                [&](const uint8_t* shadow) {
+                                    reinterpret_cast<void (*)(void*, void*, uint64_t, const void*, int*, int*, int*)>(
+                                        gOrgCsValidatePage)(vp, pager, offset, shadow, validated, tainted, nx);
+                                })) {
+            return;
+        }
+    }
+#endif
+    if (gOrgCsValidatePage != 0) {
+        reinterpret_cast<void (*)(void*, void*, uint64_t, const void*, int*, int*, int*)>(gOrgCsValidatePage)(
+            vp, pager, offset, data, validated, tainted, nx);
+    }
+    if (data != nullptr && (offset & 4095ULL) == 0 &&
+        validated != nullptr && (*validated == 1 || *validated == 0xF) &&
+        tainted != nullptr && *tainted == 0 &&
+        nx != nullptr && *nx == 0) {
+        handleValidatedPage(vp, offset, const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(data)));
+    }
+}
+
+boolean_t wrapCsValidateRange(void* vp, void* pager, uint64_t offset, const void* data, uint64_t size,
+                              unsigned* tainted) {
+    boolean_t res = 1;
+    bool validatedWithShadow = false;
+#ifdef KERNEL
+    if (gOrgCsValidateRange != 0 && vp != nullptr && data != nullptr && size >= 4096 &&
+        (offset & 4095ULL) == 0 && gPageCache.recordedSites() > 0 &&
+        gVnodeClassifier.isPatchedTarget(static_cast<vnode_t>(vp))) {
+        validatedWithShadow = withShadowOriginals(
+            gCsRangePool, vp, offset, static_cast<const uint8_t*>(data), static_cast<size_t>(size), nullptr,
+            [&](const uint8_t* shadow) {
+                res = reinterpret_cast<boolean_t (*)(void*, void*, uint64_t, const void*, uint64_t, unsigned*)>(
+                    gOrgCsValidateRange)(vp, pager, offset, shadow, size, tainted);
+            });
+    }
+#endif
+    if (!validatedWithShadow && gOrgCsValidateRange != 0) {
+        res = reinterpret_cast<boolean_t (*)(void*, void*, uint64_t, const void*, uint64_t, unsigned*)>(
+            gOrgCsValidateRange)(vp, pager, offset, data, size, tainted);
+    }
+    if (res != 0 && (tainted == nullptr || *tainted == 0) && data != nullptr && size >= 4096) {
+        auto* base = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(data));
+        for (uint64_t off = 0; off + 4096 <= size; off += 4096) {
+            handleValidatedPage(vp, offset + off, base + off);
+        }
+    }
+    return res;
+}
+
+int wrapApfsVnopVerify(void* ap) {
+    const auto callOriginal = [](void* args) -> int {
+        return gOrgApfsVnopVerify != 0 ? reinterpret_cast<int (*)(void*)>(gOrgApfsVnopVerify)(args) : 0;
+    };
+    if (ap == nullptr) {
+        return callOriginal(ap);
+    }
+
+#ifdef KERNEL
+    // XNU vnop_verify argument block on x86_64. Only the fields the restore path
+    // needs are named; the offsets are asserted so a future SDK change fails the
+    // build instead of silently corrupting the caller's argument block.
+    struct ApfsVerifyArguments {
+        void* descriptor;
+        vnode_t vnode;
+        int64_t offset;
+        const uint8_t* data;
+        size_t size;
+        size_t* blockSize;
+        void** context;
+        uint32_t flags;
+        void* vfsContext;
+    };
+    static_assert(sizeof(ApfsVerifyArguments) == 72, "unexpected vnop_verify ABI size");
+    static_assert(offsetof(ApfsVerifyArguments, data) == 24, "unexpected vnop_verify data slot");
+
+    ApfsVerifyArguments args {};
+    memcpy(&args, ap, sizeof(args));
+
+    // Strict vnode gate: everything except patched targets (dyld_shared_cache
+    // and AMDRadeonX5000GLDriver) is a plain pass-through.
+    if (!gVnodeClassifier.isPatchedTarget(args.vnode)) {
+        return callOriginal(ap);
+    }
+
+    // Bounded protocol-shape telemetry. This is the "confirm before choosing"
+    // sample: one-shot (size == whole file, one call) vs streaming (repeated
+    // offset/size/blockSize/context calls) is decided by these lines on real HW.
+    if (gVerifyShapeLogs < 8) {
+        ++gVerifyShapeLogs;
+        DBGLOG("TurboAPU", "APFS verify shape: off=%lld size=%zu block=%zu ctx=%d flags=%u",
+               static_cast<long long>(args.offset), args.size,
+               args.blockSize != nullptr ? *args.blockSize : 0U,
+               args.context != nullptr && *args.context != nullptr ? 1 : 0, args.flags);
+    }
+
+    const bool shapeOk = args.data != nullptr && args.size >= 4096 && args.offset >= 0 &&
+                         (static_cast<uint64_t>(args.offset) & 4095ULL) == 0;
+    if (!shapeOk || gPageCache.recordedSites() == 0) {
+        return callOriginal(ap);
+    }
+    if (args.size > kVerifyScratchBytes || !gVerifyPool.initialized) {
+        const uint32_t n = __atomic_add_fetch(&gVerifyFallbacks, 1, __ATOMIC_RELAXED);
+        if (n <= 4U) {
+            DBGLOG("TurboAPU", "APFS verify fail-open #%u size=%zu", n, args.size);
+        }
+        if (args.size > kVerifyScratchBytes) {
+            __atomic_fetch_add(&gVerifyOversize, 1, __ATOMIC_RELAXED);
+        }
+        return callOriginal(ap);
+    }
+
+    int rc = 0;
+    uint32_t restored = 0;
+    const bool handled = withShadowOriginals(
+        gVerifyPool, args.vnode, static_cast<uint64_t>(args.offset), args.data, args.size, &restored,
+        [&](const uint8_t* shadow) {
+            auto* dataSlot = reinterpret_cast<const uint8_t**>(
+                static_cast<uint8_t*>(ap) + offsetof(ApfsVerifyArguments, data));
+            const uint8_t* savedData = *dataSlot;
+            *dataSlot                = shadow;
+            rc                       = callOriginal(ap);
+            *dataSlot                = savedData;
+        });
+    if (!handled) {
+        return callOriginal(ap);
+    }
+
+    __atomic_fetch_add(&gVerifyRestores, restored, __ATOMIC_RELAXED);
+    return rc;
+#else
+    return callOriginal(ap);
+#endif
+}
+
+} // namespace
+
+void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
+    const auto flags = computeUserPatchFlags(Config::current());
+    gPageCache.init();
+    gPageCache.clear();
+    gVnodeClassifier.init();
+    gVnodeClassifier.reset();
+    gSharedCacheId.reset();
+    MetalTopologyParams metalParams {};
+    const auto& prof = Controller::singleton().profile();
+    if (prof.dcn == DcnVersion::Dcn21) {
+        metalParams.addrLibCs2 = 0x0DU;
+    } else if (prof.family == ApuFamily::Raven2) {
+        metalParams.addrLibCs2 = 0x01U;
+    } else {
+        metalParams.addrLibCs2 = 0x03U;
+    }
+    gDisplayPatches.reset(flags, static_cast<uint32_t>(getKernelVersion()), metalParams);
+
+#ifdef KERNEL
+    gCsPagePool.init();
+    gCsRangePool.init();
+#endif
+
+    const bool anyUserRules = gDisplayPatches.hasEnabledTarget(PatchTargetKind::GlDriver) ||
+                              gDisplayPatches.hasEnabledTarget(PatchTargetKind::SharedCache);
+    if (anyUserRules != flags.enableApfsVerifyRestore) {
+        SYSLOG("TurboAPU", "UserPatchEngine: restore flag (%d) disagrees with active user rule set (%d)",
+               flags.enableApfsVerifyRestore ? 1 : 0, anyUserRules ? 1 : 0);
+    }
+
+    KernelPatcher::RouteRequest pageReq{"_cs_validate_page",
+                                        reinterpret_cast<mach_vm_address_t>(wrapCsValidatePage),
+                                        gOrgCsValidatePage};
+    if (!patcher.routeMultipleLong(KernelPatcher::KernelID, &pageReq, 1)) {
+        patcher.clearError();
+        gOrgCsValidatePage = 0;
+    }
+
+    KernelPatcher::RouteRequest rangeReq{"_cs_validate_range",
+                                         reinterpret_cast<mach_vm_address_t>(wrapCsValidateRange),
+                                         gOrgCsValidateRange};
+    if (!patcher.routeMultipleLong(KernelPatcher::KernelID, &rangeReq, 1)) {
+        patcher.clearError();
+        gOrgCsValidateRange = 0;
+    }
+
+    if (gOrgCsValidatePage != 0 || gOrgCsValidateRange != 0) {
+        gStatus = {"UserSpace", SubsystemHealth::Active, "none", 2, 0};
+    } else {
+        gStatus = {"UserSpace", SubsystemHealth::Degraded, "cs_validate", 0, 1};
+    }
+
+    SYSLOG("TurboAPU", "UserPatchEngine: cs_validate_page=%d cs_validate_range=%d",
+           gOrgCsValidatePage != 0 ? 1 : 0, gOrgCsValidateRange != 0 ? 1 : 0);
+
+    DBGLOG("TurboAPU", "UserPatchEngine: health=%s metalSE=%d glFix=%d vp9=%d",
+           subsystemHealthName(gStatus.health), flags.enableMetalSeFix ? 1 : 0, flags.enableGlDualSource ? 1 : 0,
+           flags.enableVp9 ? 1 : 0);
+}
+
+void UserPatchEngine::processApfs(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size) {
+    if (!computeUserPatchFlags(Config::current()).enableApfsVerifyRestore) {
+        return;
+    }
+#ifdef KERNEL
+    // One-time wired allocation. If allocation fails the hook stays
+    // installed but degrades to a well-logged pass-through.
+    if (!gVerifyPool.init()) {
+        SYSLOG("TurboAPU", "APFS verify: scratch pool allocation failed, hook falls back to pass-through");
+        return;
+    }
+#endif
+    PatchUtils::routeSymbolSafe(patcher, id, "_apfs_vnop_verify",
+                                reinterpret_cast<mach_vm_address_t>(wrapApfsVnopVerify), gOrgApfsVnopVerify, slide, size);
+}
+
+void UserPatchEngine::publishDiagnostics(IORegistryEntry* target) {
+    publishSubsystemDiagnostic(target, "turboapu-sub-userspace", gStatus);
+}
+
+const SubsystemStatus& UserPatchEngine::status() {
+    return gStatus;
+}
+
+SharedCacheIdentity& UserPatchEngine::sharedCacheIdentity() {
+    return gSharedCacheId;
+}
+
+} // namespace TurboAPU::Subsystems::UserSpace

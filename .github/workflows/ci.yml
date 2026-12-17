@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout TurboAPU
+        uses: actions/checkout@v4
+
+      - name: Fetch MacKernelSDK and Lilu
+        run: |
+          git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git MacKernelSDK
+          git clone --depth=1 https://github.com/acidanthera/Lilu.git Lilu
+          ln -sfn ../MacKernelSDK Lilu/MacKernelSDK
+          xcodebuild -project Lilu/Lilu.xcodeproj -scheme Lilu -configuration Debug -derivedDataPath build/LiluDerived CONFIGURATION_BUILD_DIR="$PWD/build/LiluDebug" build
+          ln -sfn build/LiluDebug/Lilu.kext Lilu.kext
+
+      - name: Fetch and verify AMD firmware
+        run: make firmware
+
+      - name: Run hygiene audit and unit tests
+        run: make audit test
+
+      - name: Build Debug and Release kexts
+        run: |
+          make debug
+          make release
+
+      - name: Upload kext artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurboAPU-kexts
+          path: |
+            build/Debug/TurboAPU.kext
+            build/Release/TurboAPU.kext
+          retention-days: 14

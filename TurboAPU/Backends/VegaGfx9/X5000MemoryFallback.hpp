@@ -1,0 +1,127 @@
+//
+//  X5000MemoryFallback.hpp
+//  TurboAPU
+//
+//  Copyright (c) 2026 weachy.
+//  SPDX-License-Identifier: BSD-3-Clause
+//
+
+#pragma once
+
+#include <mach/i386/vm_param.h>
+#include <stdint.h>
+
+namespace TurboAPU::VegaGfx9::X5000Memory {
+
+struct VramFallbackState {
+    uint64_t (*fnTotalFreeMemory)(void*) {nullptr};
+    bool (*fnAllocateMemory)(void*, void*, uint64_t, uint64_t, uint32_t, bool, uint32_t, uint32_t) {nullptr};
+    bool (*fnAllocateNonContiguous)(void*, void*, uint64_t, uint64_t, uint32_t, bool, bool, uint64_t, uint32_t,
+                                    uint32_t) {nullptr};
+    uint32_t contigOk {0};
+    uint32_t nonContigOk {0};
+    uint32_t fullUmaOk {0};
+    uint32_t fineOk {0};
+    uint32_t fail {0};
+};
+
+inline VramFallbackState gVramFallback {};
+
+inline uint64_t alignUpGran(uint64_t val, uint64_t gran) {
+    return (val + gran - 1U) & ~(gran - 1U);
+}
+
+inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, uint64_t align, uint64_t minBlockSize,
+                                        uint32_t orig, uint32_t opType, bool onlyNonVisible) {
+    auto& st = gVramFallback;
+    if (self == nullptr || elem == nullptr || size == 0U || st.fnAllocateMemory == nullptr ||
+        st.fnAllocateNonContiguous == nullptr) {
+        return false;
+    }
+
+    auto hasFree = [&](uint64_t bytes) -> bool {
+        return st.fnTotalFreeMemory == nullptr || st.fnTotalFreeMemory(self) >= bytes;
+    };
+
+    const uint64_t alignedBytes = alignUpGran(size, PAGE_SIZE);
+    if (!hasFree(alignedBytes)) {
+        __atomic_fetch_add(&st.fail, 1U, __ATOMIC_RELAXED);
+        return false;
+    }
+
+    // Pass 1: contiguous allocation across non-visible (1) and visible (0) pools.
+    const uint32_t contigPools[2] = {1U, 0U};
+    for (uint32_t pool : contigPools) {
+        if (onlyNonVisible && pool != 1U) {
+            continue;
+        }
+        if (st.fnAllocateMemory(self, elem, size, align, pool, false, orig, opType)) {
+            __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
+            return true;
+        }
+    }
+
+    // Pass 2: chunked non-contiguous allocation across non-visible (1) then full UMA (2).
+    const uint64_t minGran      = minBlockSize >= PAGE_SIZE ? minBlockSize : 0x10000ULL;
+    const uint64_t chunkedBytes = size > minGran ? alignUpGran(size, minGran) : alignedBytes;
+    if (chunkedBytes > minGran && hasFree(chunkedBytes)) {
+        uint64_t maxPow2 = 1ULL;
+        uint64_t rem     = chunkedBytes;
+        while ((rem & 1ULL) == 0ULL) {
+            rem >>= 1U;
+            maxPow2 <<= 1U;
+        }
+        if (rem == 1ULL) {
+            maxPow2 >>= 1U;
+        }
+        const uint64_t candidates[3]     = {maxPow2, maxPow2 >> 1U, minGran};
+        const uint32_t nonContigPools[2] = {1U, 2U};
+        for (uint32_t pool : nonContigPools) {
+            if (onlyNonVisible && pool != 1U) {
+                continue;
+            }
+            if (pool == 2U && st.fnAllocateMemory(self, elem, size, align, 2U, false, orig, opType)) {
+                __atomic_fetch_add(&st.fullUmaOk, 1U, __ATOMIC_RELAXED);
+                return true;
+            }
+            for (uint64_t chunk : candidates) {
+                if (chunk < minGran) {
+                    continue;
+                }
+                if (st.fnAllocateNonContiguous(self, elem, chunkedBytes, align, pool, false, false, chunk, orig,
+                                               opType)) {
+                    __atomic_fetch_add(pool == 2U ? &st.fullUmaOk : &st.nonContigOk, 1U, __ATOMIC_RELAXED);
+                    return true;
+                }
+            }
+        }
+    } else if (!onlyNonVisible && st.fnAllocateMemory(self, elem, size, align, 2U, false, orig, opType)) {
+        __atomic_fetch_add(&st.fullUmaOk, 1U, __ATOMIC_RELAXED);
+        return true;
+    }
+
+    // Pass 3: fine-grained 16 KB / 4 KB fallback under fragmentation.
+    const uint64_t fineAlign     = align >= minGran ? align : minGran;
+    const uint64_t fineChunks[2] = {0x4000ULL, PAGE_SIZE};
+    for (uint64_t chunk : fineChunks) {
+        if (alignedBytes <= chunk || minBlockSize > chunk) {
+            continue;
+        }
+        const uint64_t reqBytes = alignUpGran(alignedBytes, chunk);
+        if (!hasFree(reqBytes)) {
+            continue;
+        }
+        const uint32_t finePools[2] = {1U, 2U};
+        for (uint32_t pool : finePools) {
+            if (st.fnAllocateNonContiguous(self, elem, reqBytes, fineAlign, pool, false, false, chunk, orig, opType)) {
+                __atomic_fetch_add(&st.fineOk, 1U, __ATOMIC_RELAXED);
+                return true;
+            }
+        }
+    }
+
+    __atomic_fetch_add(&st.fail, 1U, __ATOMIC_RELAXED);
+    return false;
+}
+
+} // namespace TurboAPU::VegaGfx9::X5000Memory

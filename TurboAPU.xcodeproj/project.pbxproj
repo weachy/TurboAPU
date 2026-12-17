@@ -1,0 +1,410 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000010000000000000001 /* PluginEntry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000001 /* PluginEntry.cpp */; };
+		A10000010000000000000002 /* Config.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000006 /* Config.cpp */; };
+		A10000010000000000000003 /* HardwareProfile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000008 /* HardwareProfile.cpp */; };
+		A10000010000000000000004 /* PciDevice.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000000A /* PciDevice.cpp */; };
+		A10000010000000000000005 /* PatchUtils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000000C /* PatchUtils.cpp */; };
+		A10000010000000000000006 /* Controller.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000000E /* Controller.cpp */; };
+		A10000010000000000000007 /* VegaGfx9Backend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000011 /* VegaGfx9Backend.cpp */; };
+		A10000010000000000000008 /* DriverMatch.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000013 /* DriverMatch.cpp */; };
+		A10000010000000000000009 /* AgdpPolicy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000015 /* AgdpPolicy.cpp */; };
+		A1000001000000000000000A /* FirmwareStore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000017 /* FirmwareStore.cpp */; };
+		A1000001000000000000000B /* AccelX5000.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000019 /* AccelX5000.cpp */; };
+		A1000001000000000000000C /* DisplayX6000.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000001B /* DisplayX6000.cpp */; };
+		A1000001000000000000000D /* AtomVramPsp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000001E /* AtomVramPsp.cpp */; };
+		A1000001000000000000000E /* Backlight.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000020 /* Backlight.cpp */; };
+		A1000001000000000000000F /* DisplayTopology.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000022 /* DisplayTopology.cpp */; };
+		A10000010000000000000010 /* DisplayPipeVrr.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000024 /* DisplayPipeVrr.cpp */; };
+		A10000010000000000000011 /* AudioDcn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000026 /* AudioDcn.cpp */; };
+		A10000010000000000000012 /* UserPatchEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000028 /* UserPatchEngine.cpp */; };
+		A10000010000000000000013 /* VcnMediaController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000002A /* VcnMediaController.cpp */; };
+		A10000010000000000000015 /* DisplayPatches.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000002F /* DisplayPatches.cpp */; };
+		A10000010000000000000016 /* plugin_start.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000030 /* plugin_start.cpp */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A10000020000000000000001 /* PluginEntry.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PluginEntry.cpp; sourceTree = "<group>"; };
+		A10000020000000000000002 /* IApuBackend.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = IApuBackend.hpp; sourceTree = "<group>"; };
+		A10000020000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000020000000000000004 /* TurboAPU.kext */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TurboAPU.kext; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000020000000000000005 /* Config.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Config.hpp; sourceTree = "<group>"; };
+		A10000020000000000000006 /* Config.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Config.cpp; sourceTree = "<group>"; };
+		A10000020000000000000007 /* HardwareProfile.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = HardwareProfile.hpp; sourceTree = "<group>"; };
+		A10000020000000000000008 /* HardwareProfile.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = HardwareProfile.cpp; sourceTree = "<group>"; };
+		A10000020000000000000009 /* PciDevice.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = PciDevice.hpp; sourceTree = "<group>"; };
+		A1000002000000000000000A /* PciDevice.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PciDevice.cpp; sourceTree = "<group>"; };
+		A1000002000000000000000B /* PatchUtils.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = PatchUtils.hpp; sourceTree = "<group>"; };
+		A1000002000000000000000C /* PatchUtils.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PatchUtils.cpp; sourceTree = "<group>"; };
+		A1000002000000000000000D /* Controller.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Controller.hpp; sourceTree = "<group>"; };
+		A1000002000000000000000E /* Controller.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Controller.cpp; sourceTree = "<group>"; };
+		A1000002000000000000002D /* ISubsystem.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ISubsystem.hpp; sourceTree = "<group>"; };
+		A1000002000000000000002E /* DisplayPatches.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ../../Subsystems/UserSpace/DisplayPatches.hpp; sourceTree = "<group>"; };
+		A1000002000000000000002F /* DisplayPatches.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Subsystems/UserSpace/DisplayPatches.cpp; sourceTree = "<group>"; };
+		A1000002000000000000000F /* PatternMatch.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = PatternMatch.hpp; sourceTree = "<group>"; };
+		A10000020000000000000010 /* VegaGfx9Backend.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = VegaGfx9Backend.hpp; sourceTree = "<group>"; };
+		A10000020000000000000011 /* VegaGfx9Backend.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = VegaGfx9Backend.cpp; sourceTree = "<group>"; };
+		A10000020000000000000012 /* DriverMatch.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DriverMatch.hpp; sourceTree = "<group>"; };
+		A10000020000000000000013 /* DriverMatch.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DriverMatch.cpp; sourceTree = "<group>"; };
+		A10000020000000000000014 /* AgdpPolicy.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AgdpPolicy.hpp; sourceTree = "<group>"; };
+		A10000020000000000000015 /* AgdpPolicy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AgdpPolicy.cpp; sourceTree = "<group>"; };
+		A10000020000000000000016 /* FirmwareStore.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = FirmwareStore.hpp; sourceTree = "<group>"; };
+		A10000020000000000000017 /* FirmwareStore.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FirmwareStore.cpp; sourceTree = "<group>"; };
+		A10000020000000000000018 /* AccelX5000.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AccelX5000.hpp; sourceTree = "<group>"; };
+		A10000020000000000000019 /* AccelX5000.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AccelX5000.cpp; sourceTree = "<group>"; };
+		A1000002000000000000001A /* DisplayX6000.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DisplayX6000.hpp; sourceTree = "<group>"; };
+		A1000002000000000000001B /* DisplayX6000.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DisplayX6000.cpp; sourceTree = "<group>"; };
+		A1000002000000000000001C /* VegaRegs.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = VegaRegs.hpp; sourceTree = "<group>"; };
+		A1000002000000000000001D /* AtomVramPsp.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AtomVramPsp.hpp; sourceTree = "<group>"; };
+		A1000002000000000000001E /* AtomVramPsp.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AtomVramPsp.cpp; sourceTree = "<group>"; };
+		A1000002000000000000001F /* Backlight.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Backlight.hpp; sourceTree = "<group>"; };
+		A10000020000000000000020 /* Backlight.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Backlight.cpp; sourceTree = "<group>"; };
+		A10000020000000000000021 /* DisplayTopology.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DisplayTopology.hpp; sourceTree = "<group>"; };
+		A10000020000000000000022 /* DisplayTopology.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DisplayTopology.cpp; sourceTree = "<group>"; };
+		A10000020000000000000023 /* DisplayPipeVrr.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DisplayPipeVrr.hpp; sourceTree = "<group>"; };
+		A10000020000000000000024 /* DisplayPipeVrr.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DisplayPipeVrr.cpp; sourceTree = "<group>"; };
+		A10000020000000000000025 /* AudioDcn.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AudioDcn.hpp; sourceTree = "<group>"; };
+		A10000020000000000000026 /* AudioDcn.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AudioDcn.cpp; sourceTree = "<group>"; };
+		A10000020000000000000027 /* UserPatchEngine.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ../../Subsystems/UserSpace/UserPatchEngine.hpp; sourceTree = "<group>"; };
+		A10000020000000000000028 /* UserPatchEngine.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Subsystems/UserSpace/UserPatchEngine.cpp; sourceTree = "<group>"; };
+		A10000020000000000000029 /* VcnMediaController.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ../../Subsystems/Media/VcnMediaController.hpp; sourceTree = "<group>"; };
+		A1000002000000000000002A /* VcnMediaController.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Subsystems/Media/VcnMediaController.cpp; sourceTree = "<group>"; };
+		A10000020000000000000030 /* plugin_start.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Lilu/Lilu/Library/plugin_start.cpp; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000030000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000040000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A10000040000000000000002 /* TurboAPU */,
+				A10000040000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000040000000000000002 /* TurboAPU */ = {
+			isa = PBXGroup;
+			children = (
+				A10000040000000000000003 /* Core */,
+				A10000040000000000000004 /* Backends */,
+				A10000040000000000000005 /* Resources */,
+			);
+			path = TurboAPU;
+			sourceTree = "<group>";
+		};
+		A10000040000000000000003 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A10000020000000000000005 /* Config.hpp */,
+				A10000020000000000000006 /* Config.cpp */,
+				A1000002000000000000000D /* Controller.hpp */,
+				A1000002000000000000000E /* Controller.cpp */,
+				A10000020000000000000007 /* HardwareProfile.hpp */,
+				A10000020000000000000008 /* HardwareProfile.cpp */,
+				A1000002000000000000002D /* ISubsystem.hpp */,
+				A1000002000000000000000B /* PatchUtils.hpp */,
+				A1000002000000000000000C /* PatchUtils.cpp */,
+				A10000020000000000000009 /* PciDevice.hpp */,
+				A1000002000000000000000A /* PciDevice.cpp */,
+				A10000020000000000000001 /* PluginEntry.cpp */,
+				A10000020000000000000030 /* plugin_start.cpp */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A10000040000000000000004 /* Backends */ = {
+			isa = PBXGroup;
+			children = (
+				A10000020000000000000002 /* IApuBackend.hpp */,
+				A10000040000000000000007 /* VegaGfx9 */,
+			);
+			path = Backends;
+			sourceTree = "<group>";
+		};
+		A10000040000000000000007 /* VegaGfx9 */ = {
+			isa = PBXGroup;
+			children = (
+				A10000020000000000000018 /* AccelX5000.hpp */,
+				A10000020000000000000019 /* AccelX5000.cpp */,
+				A10000020000000000000014 /* AgdpPolicy.hpp */,
+				A10000020000000000000015 /* AgdpPolicy.cpp */,
+				A1000002000000000000001A /* DisplayX6000.hpp */,
+				A1000002000000000000001B /* DisplayX6000.cpp */,
+				A1000002000000000000001D /* AtomVramPsp.hpp */,
+				A1000002000000000000001E /* AtomVramPsp.cpp */,
+				A1000002000000000000001F /* Backlight.hpp */,
+				A10000020000000000000020 /* Backlight.cpp */,
+				A10000020000000000000021 /* DisplayTopology.hpp */,
+				A10000020000000000000022 /* DisplayTopology.cpp */,
+				A10000020000000000000023 /* DisplayPipeVrr.hpp */,
+				A10000020000000000000024 /* DisplayPipeVrr.cpp */,
+				A10000020000000000000025 /* AudioDcn.hpp */,
+				A10000020000000000000026 /* AudioDcn.cpp */,
+				A10000020000000000000027 /* UserPatchEngine.hpp */,
+				A10000020000000000000028 /* UserPatchEngine.cpp */,
+				A1000002000000000000002E /* DisplayPatches.hpp */,
+				A1000002000000000000002F /* DisplayPatches.cpp */,
+				A10000020000000000000029 /* VcnMediaController.hpp */,
+				A1000002000000000000002A /* VcnMediaController.cpp */,
+				A10000020000000000000012 /* DriverMatch.hpp */,
+				A10000020000000000000013 /* DriverMatch.cpp */,
+				A10000020000000000000016 /* FirmwareStore.hpp */,
+				A10000020000000000000017 /* FirmwareStore.cpp */,
+				A10000020000000000000010 /* VegaGfx9Backend.hpp */,
+				A10000020000000000000011 /* VegaGfx9Backend.cpp */,
+				A1000002000000000000001C /* VegaRegs.hpp */,
+			);
+			path = VegaGfx9;
+			sourceTree = "<group>";
+		};
+		A10000040000000000000005 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A10000020000000000000003 /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A10000040000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000020000000000000004 /* TurboAPU.kext */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000050000000000000001 /* TurboAPU */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000080000000000000002 /* Build configuration list for PBXNativeTarget "TurboAPU" */;
+			buildPhases = (
+				A10000060000000000000001 /* Sources */,
+				A10000030000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TurboAPU;
+			productName = TurboAPU;
+			productReference = A10000020000000000000004 /* TurboAPU.kext */;
+			productType = "com.apple.product-type.kernel-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000070000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1620;
+			};
+			buildConfigurationList = A10000080000000000000001 /* Build configuration list for PBXProject "TurboAPU" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+			);
+			mainGroup = A10000040000000000000001;
+			productRefGroup = A10000040000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000050000000000000001 /* TurboAPU */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000060000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000001 /* PluginEntry.cpp in Sources */,
+				A10000010000000000000002 /* Config.cpp in Sources */,
+				A10000010000000000000003 /* HardwareProfile.cpp in Sources */,
+				A10000010000000000000004 /* PciDevice.cpp in Sources */,
+				A10000010000000000000005 /* PatchUtils.cpp in Sources */,
+				A10000010000000000000006 /* Controller.cpp in Sources */,
+				A10000010000000000000007 /* VegaGfx9Backend.cpp in Sources */,
+				A10000010000000000000008 /* DriverMatch.cpp in Sources */,
+				A10000010000000000000009 /* AgdpPolicy.cpp in Sources */,
+				A1000001000000000000000A /* FirmwareStore.cpp in Sources */,
+				A1000001000000000000000B /* AccelX5000.cpp in Sources */,
+				A1000001000000000000000C /* DisplayX6000.cpp in Sources */,
+				A1000001000000000000000D /* AtomVramPsp.cpp in Sources */,
+				A1000001000000000000000E /* Backlight.cpp in Sources */,
+				A1000001000000000000000F /* DisplayTopology.cpp in Sources */,
+				A10000010000000000000010 /* DisplayPipeVrr.cpp in Sources */,
+				A10000010000000000000011 /* AudioDcn.cpp in Sources */,
+				A10000010000000000000012 /* UserPatchEngine.cpp in Sources */,
+				A10000010000000000000013 /* VcnMediaController.cpp in Sources */,
+				A10000010000000000000015 /* DisplayPatches.cpp in Sources */,
+				A10000010000000000000016 /* plugin_start.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A10000090000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = x86_64;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = NO;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_ENABLE_CPP_EXCEPTIONS = NO;
+				GCC_ENABLE_CPP_RTTI = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"LILU_KEXTPATCH_SUPPORT=1",
+					"PRODUCT_NAME=TurboAPU",
+					"MODULE_VERSION=0.7.0",
+					"$(inherited)",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(PROJECT_DIR)/MacKernelSDK/Headers",
+					"$(PROJECT_DIR)/Lilu/Lilu",
+					"$(PROJECT_DIR)/TurboAPU",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = NO;
+				OTHER_CFLAGS = "-mkernel";
+				OTHER_CPLUSPLUSFLAGS = "-mkernel";
+				OTHER_LDFLAGS = (
+					"-undefined",
+					dynamic_lookup,
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		A10000090000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = x86_64;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = NO;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_ENABLE_CPP_EXCEPTIONS = NO;
+				GCC_ENABLE_CPP_RTTI = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = s;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"LILU_KEXTPATCH_SUPPORT=1",
+					"PRODUCT_NAME=TurboAPU",
+					"MODULE_VERSION=0.7.0",
+					"$(inherited)",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(PROJECT_DIR)/MacKernelSDK/Headers",
+					"$(PROJECT_DIR)/Lilu/Lilu",
+					"$(PROJECT_DIR)/TurboAPU",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = NO;
+				OTHER_CFLAGS = "-mkernel";
+				OTHER_CPLUSPLUSFLAGS = "-mkernel";
+				OTHER_LDFLAGS = (
+					"-undefined",
+					dynamic_lookup,
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		A10000090000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = TurboAPU/Resources/Info.plist;
+				MODULE_NAME = io.github.weachy.TurboAPU;
+				MODULE_START = TurboAPU_kern_start;
+				MODULE_STOP = TurboAPU_kern_stop;
+				MODULE_VERSION = 0.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weachy.TurboAPU;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				WRAPPER_EXTENSION = kext;
+			};
+			name = Debug;
+		};
+		A10000090000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = TurboAPU/Resources/Info.plist;
+				MODULE_NAME = io.github.weachy.TurboAPU;
+				MODULE_START = TurboAPU_kern_start;
+				MODULE_STOP = TurboAPU_kern_stop;
+				MODULE_VERSION = 0.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weachy.TurboAPU;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				WRAPPER_EXTENSION = kext;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000080000000000000001 /* Build configuration list for PBXProject "TurboAPU" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000090000000000000001 /* Debug */,
+				A10000090000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000080000000000000002 /* Build configuration list for PBXNativeTarget "TurboAPU" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000090000000000000003 /* Debug */,
+				A10000090000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10000070000000000000001 /* Project object */;
+}

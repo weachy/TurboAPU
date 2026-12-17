@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout TurboAPU
+        uses: actions/checkout@v4
+
+      - name: Fetch MacKernelSDK and Lilu
+        run: |
+          git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git MacKernelSDK
+          git clone --depth=1 https://github.com/acidanthera/Lilu.git Lilu
+          ln -sfn ../MacKernelSDK Lilu/MacKernelSDK
+          xcodebuild -project Lilu/Lilu.xcodeproj -scheme Lilu -configuration Release -derivedDataPath build/LiluDerived CONFIGURATION_BUILD_DIR="$PWD/build/LiluRelease" build
+          ln -sfn build/LiluRelease/Lilu.kext Lilu.kext
+
+      - name: Fetch and verify AMD firmware
+        run: make firmware
+
+      - name: Run hygiene audit and unit tests
+        run: make audit test
+
+      - name: Build Release kext
+        run: make release
+
+      - name: Package Release archive
+        run: |
+          mkdir -p dist
+          cp -R build/Release/TurboAPU.kext dist/
+          if [ -d build/Release/TurboAPU.kext.dSYM ]; then
+            cp -R build/Release/TurboAPU.kext.dSYM dist/
+          fi
+          (cd dist && zip -r "../TurboAPU-${GITHUB_REF_NAME}-Release.zip" .)
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: TurboAPU-${{ github.ref_name }}-Release.zip
+          generate_release_notes: true
