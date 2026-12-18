@@ -15,7 +15,7 @@ This document records the technical sources used to implement each module in `Tu
 | `TurboAPU/Core/HardwareProfile.*` | Public AMD Vega/GFX9 & RDNA2 PCI IDs (`0x15DD`, `0x15D8`, `0x1636`, `0x164C`, `0x1638`, `0x15E7`, `0x1681`, `0x1506`, `0x163F`) and Apple `AMDRadeonX6000Framebuffer` `AmdAsicInfo` table layout. |
 | `TurboAPU/Core/PatchUtils.*`, `PatternMatch.*` | `Lilu::KernelPatcher` symbol resolution and masked byte-pattern matching. |
 | `TurboAPU/Backends/VegaGfx9/VegaRegs.hpp`, `AtomVramPsp.*` | Public AMD GFX9 MMIO register offsets (`MM_INDEX`, `MM_DATA`, `BIF_FB_EN`, `NBIF_MMSCH`/`PSP` mailbox) and AtomBIOS ROM header / `VRAM_INFO` / `INTEGRATED_SYSTEM_INFO` structures. |
-| `TurboAPU/Backends/VegaGfx9/AccelX5000.*`, `X5000MemoryFallback.hpp`, `DcnSurfaceAbi.hpp` | Disassembly of `com.apple.kext.AMDRadeonX5000`, `AMDRadeonX5000HWServices`, and `AMDRadeonX5000HWLibs` across macOS `13.6.7`, `14.3`, `14.8.9`, `15.8.1`, and `26.7.1` (`SystemKernelExtensions.kc`), including GFXOFF capability offset (`0x206A0` on macOS 13, `0x206B8` on macOS 14–26), `allocateLargeBlocks` VRAM pool fallback, and DCN `Addr2` surface ABI layouts. |
+| `TurboAPU/Backends/VegaGfx9/AccelX5000.*`, `HwLibsPatcher.*`, `X5000MemoryFallback.hpp`, `DcnSurfaceAbi.hpp` | Disassembly of `com.apple.kext.AMDRadeonX5000`, `AMDRadeonX5000HWServices`, and `AMDRadeonX5000HWLibs` across macOS `13.6.7`, `14.3`, `14.8.9`, `15.8.1`, and `26.7.1` (`SystemKernelExtensions.kc`), including GFXOFF capability offset (`0x206A0` on macOS 13, `0x206B8` on macOS 14–26), `allocateLargeBlocks` VRAM pool fallback, PSP/SMU/GC/SDMA/DMCU/TTL patching, and DCN `Addr2` surface ABI layouts. |
 | `TurboAPU/Backends/VegaGfx9/DisplayX6000.*`, `DisplayTopology.*`, `DisplayPipeVrr.*` | Disassembly of `com.apple.kext.AMDRadeonX6000Framebuffer` (`AmdRadeonControllerNavi`, `AmdRadeonFramebuffer`, `dc_link`, `dp_receiver_power_ctrl`) and `com.apple.iokit.IOAcceleratorFamily2` (`IOAccelDisplayPipe2::displayModeDidChange`). |
 | `TurboAPU/Backends/VegaGfx9/Backlight.*`, `BacklightPanelData.hpp` | Disassembly of `AppleBacklight.kext` (`AppleIntelPanel::setDisplay`, `Info.plist` panel `maxPwm` profiles), `AppleMCCSControl.kext`, and `AMDRadeonX6000Framebuffer.kext` (`_dc_link_set_backlight_level*`, `_link_create`), plus computed 17-point gamma PWM curves. |
 | `TurboAPU/Backends/VegaGfx9/AudioDcn.*` | Disassembly of `AppleGFXHDA.kext` (`AppleGFXHDANode::setPowerState`, probe/widget factories) and `AMDRadeonX6000Framebuffer.kext` DCN audio endpoint/codec configuration (`0x00AB..0x00AD` DCCG DTO, `0x0386` Azalia indirect index/data, `0x207C..0x20E6` AFMT, `0x212B..0x2135` DP_SEC). |
@@ -27,7 +27,10 @@ For empirical macOS 13–26 bring-up findings and ABI structure verification not
 
 ## 3. Verifying Against Local macOS Binaries
 
-Apple system binaries (`SystemKernelExtensions.kc` and `dyld_shared_cache`) are not distributed with this repository. Developers can link or extract read-only samples from their own macOS installation (or a mounted macOS volume) to run cross-version signature checks:
+Apple system binaries (`SystemKernelExtensions.kc` and `dyld_shared_cache`) are not distributed with this repository. Developers can link or extract read-only samples from their own macOS installation (or a mounted macOS volume) to reproduce every signature and symbol offset documented in [Specs/README.md](../Specs/README.md) and `Specs/user_patches_gfx9.json`:
+
+- **KernelCollection Matrix (`Tests/verify_kc_symbols.py`)**: Verified across `macOS 13.6.7`, `14.3`, `14.8.9`, `15.8.1`, and `26.7.1` (`SystemKernelExtensions.kc`) for bundle presence (`AMDRadeonX5000`, `AMDRadeonX5000HWLibs`, `AMDRadeonX6000Framebuffer`, `AMDRadeonX6000`, `IOAcceleratorFamily2`, `AppleGraphicsDevicePolicy`, `AppleGFXHDA`), symbol resolution, instruction patterns, and route prologue/length safety.
+- **User-Space Matrix (`Tests/verify_dyld_signatures.py`)**: Verified directly from `Specs/user_patches_gfx9.json` across `macOS 13.6.2`, `14.6.0`, `15.8.3`, and `26.7.1` (`dyld_shared_cache_x86_64h`) and `13.6.7`–`26.7.1` (`AMDRadeonX5000GLDriver`).
 
 ```bash
 python3 Tests/collect_macos_samples.py --root /

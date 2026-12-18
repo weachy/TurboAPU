@@ -35,6 +35,23 @@ This document summarizes hardware, ABI, and runtime interoperability facts verif
 
 ## 3. VCN2 Media Bridge Findings
 
+- **SML Configuration Mask & Vtable Alignment**:
+  - `AMDRadeonX5000::IAMDSMLInterface::createSMLInterface` masks configuration with `0xFFF8FFFF` while `AMDRadeonX6000` masks `0xFFC0FFFF`; the VCN2 bridge bridges `X6000` `AMDVCN2HWEngine` / `AMDVCN2DecChannel` / `AMDVCN2EncChannel` into `X5000` and aligns `AMDHWChannel` / `AMDHWEngine` vtable slots (`0x2A0->0x298`, `0x3B0->0x3B8`, `0x3E0->0x3E8`, `0x3E8->0x3F0`).
+  - `MMHUB` (`MMHubID=1`) REQ readback barriers on `AMDGFX9VMM::programAndInvalidateVM` and `AMDGFX9SDMAChannel::initializeVMInvalidateFrame` are paired with `AMDVCN2` capability advertising (`IOGVACodec = "AMDVCN2"`, `IOGVAXDecode`, H.264/HEVC encode capabilities).
+- **VCN2 Encode Stride, Source Pitch & Command Zero-Init (`Specs/user_patches_gfx9.json`)**:
+  - `Vcn2EncCommand::getFeedbackSize` and `AVDVcn2(Avc/Hevc)EncDataProcessor::ProcessEncodeStatus` require `0x30` (48-byte) stride instead of `0xA4`.
+  - `Vcn2EncCommand` zero-initialization (`+0xDC -> +0x80`, size `0x4E8 -> 0x544`) is split into two non-page-straddling rules so `macOS 14.6.0` (where the original pair crosses a 4 KiB page boundary) patches cleanly.
+  - `Vcn2Encoder::setEncodeParams` reads true texture pitch rather than 256-byte aligned width (`macOS 13–26`) to eliminate horizontal band corruption on encoded/exported HEVC streams.
 - **Command Guard & MMHUB Fault Recovery**:
   - `AMDAccelVideoContext::processCommand` in `AMDRadeonX5000`/`X6000` (macOS 14–26) can jump to the success path with `commandError` cleared after `fetchResource` failure, submitting unmapped pages (`VCN0Dec` `VM Protection Fault (MM)`). Preserving `-6` error status prevents invalid command submission.
   - `AMDRadeonX6000_AMDHWEngine::reset` clears `MMHUB` (`MMHubID=1`) `VM_FAULT_INFO` before re-initializing `AMDVCN2HWEngine` and enabling timestamp interrupts, keeping Apple's native queue start/stop lifecycle intact.
+
+## 4. Cross-Version Verification Matrix (macOS 13–26)
+
+- **Static KC & User-Space Signature Coverage**:
+  - `Tests/verify_kc_symbols.py`: verified across `SystemKernelExtensions.kc` for `macOS 13.6.7`, `14.3`, `14.8.9`, `15.8.1`, and `26.7.1`.
+  - `Tests/verify_dyld_signatures.py`: verified directly from `Specs/user_patches_gfx9.json` across `dyld_shared_cache_x86_64h` (`macOS 13.6.2`, `14.6.0`, `15.8.3`, `26.7.1`) and `AMDRadeonX5000GLDriver` (`13.6.7`–`26.7.1`).
+- **Live-Machine Bring-Up Status**:
+  - **macOS 15 (`Sequoia`)**: full display (internal eDP + external DP/HDMI hotplug, ProMotion/120 Hz VRR), backlight, DCN HDMI/DP audio, Metal Compute, OpenGL dual-source blending, and VCN2 H.264/HEVC decode & encode verified on Barcelo-R (`7730U`) and Cezanne (`5800H` headless/dual-external-display).
+  - **macOS 26 (`Tahoe`)**: boot, display, internal panel backlight slider, Metal, and VCN2 decode verified.
+  - **macOS 13 (`Ventura`) & macOS 14 (`Sonoma`)**: boot, display, and VCN2 H.264/HEVC hardware decode verified; VCN2 hardware encode on `macOS 13/14` remains under investigation.
