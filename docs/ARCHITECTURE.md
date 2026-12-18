@@ -19,7 +19,7 @@ TurboAPU/
 │   │   ├── UserSpace/            # Spec-driven UBC page transaction engine + generated constexpr tables
 │   │   └── Media/                # VCN2 X5000<->X6000 hardware video decode/encode bridge
 │   ├── Backends/
-│   │   ├── VegaGfx9/             # Raven..Barcelo (AccelX5000, X5000MemoryFallback, DcnSurfaceAbi, BacklightPanelData, AudioDcn)
+│   │   ├── VegaGfx9/             # Raven..Barcelo (AccelX5000, HwLibsPatcher, X5000MemoryFallback, DcnSurfaceAbi, BacklightPanelData, AudioDcn)
 │   │   └── Rdna2Gfx103/          # Reserved extension point for RDNA 2 APUs (reuses UserPatchEngine + Specs/user_patches_gfx103.json)
 │   └── Firmware/                 # linux-firmware manifest & build-time fetcher (zero blobs in Git)
 ├── Tests/                        # Host C++17 unit tests, gen_patches.py, audit, and KC/dyld verifiers
