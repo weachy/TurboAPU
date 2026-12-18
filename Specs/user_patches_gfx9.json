@@ -8,6 +8,16 @@
       "target": "shared_cache",
       "max_hits": 5,
       "core_min_hits": 3,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver", "AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "Addr::V2::Gfx9Lib::HwlConvertChipFamily",
+        "verified_offsets": {
+          "13.6.2": {"MTL": "0x186cd0", "VA2": "0x7ee70"},
+          "14.6.0": {"MTL": "0x17c0c0", "VA2": "0x794f0"},
+          "15.8.3": {"MTL": "0x176570", "VA2": "0x77770"},
+          "26.7.1": {"MTL": "0x6b70", "VA2": "0x2b00"}
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -38,6 +48,15 @@
       "group": "metal",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "GFX9 dual-source / RBPlus capability gate",
+        "verified_offsets": {
+          "13.6.2": "0x60245",
+          "14.6.0": "0x5c1b5",
+          "15.8.3": "0x5c15d"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -59,6 +78,13 @@
       "group": "metal",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "GFX9 dual-source / RBPlus capability gate (macOS 26+)",
+        "verified_offsets": {
+          "26.7.1": "0x296fa"
+        }
+      },
       "variants": [
         {
           "darwin_min": 25,
@@ -80,6 +106,14 @@
       "group": "metal",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "GFX9 allowRBPlus bit-test",
+        "verified_offsets": {
+          "13.6.2": "0x60271",
+          "14.6.0": "0x5c1da"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -101,6 +135,13 @@
       "group": "metal",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "GFX9 allowRBPlus bit-mask test (macOS 15)",
+        "verified_offsets": {
+          "15.8.3": "0x5c189"
+        }
+      },
       "variants": [
         {
           "darwin_min": 24,
@@ -122,6 +163,13 @@
       "group": "metal",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "GFX9 allowRBPlus bit-mask test (macOS 26+)",
+        "verified_offsets": {
+          "26.7.1": "0x2971b"
+        }
+      },
       "variants": [
         {
           "darwin_min": 25,
@@ -144,6 +192,18 @@
       "target": "gl_driver",
       "max_hits": 3,
       "dynamic_param": "shader_engines",
+      "source": {
+        "binaries": ["AMDRadeonX5000GLDriver"],
+        "symbol": "gfx9_HwInfoInitData (numShaderEngines)",
+        "verified_offsets": {
+          "13.6.7": ["0xe325", "0xe378", "0xe3b8"],
+          "14.3": ["0xe127", "0xe172", "0xe1af"],
+          "14.8.9": ["0xeb17", "0xeb62", "0xeb9f"],
+          "15.6": ["0xe07b", "0xe0c6", "0xe103"],
+          "15.8.1": ["0xe07b", "0xe0c6", "0xe103"],
+          "26.7.1": ["0xe0bb", "0xe106", "0xe143"]
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -165,6 +225,18 @@
       "group": "gl",
       "target": "gl_driver",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000GLDriver"],
+        "symbol": "_glrAMD_GFX9_UpdateHwCbDualQuadMode",
+        "verified_offsets": {
+          "13.6.7": "0x8375",
+          "14.3": "0x8159",
+          "14.8.9": "0x8b49",
+          "15.6": "0x8155",
+          "15.8.1": "0x8155",
+          "26.7.1": "0x81bf"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -187,6 +259,16 @@
       "target": "shared_cache",
       "max_hits": 3,
       "dynamic_param": "shader_engines",
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "gfx9_HwInfoInitData (numShaderEngines)",
+        "verified_offsets": {
+          "13.6.2": ["0x9e0b6", "0x9e109", "0x9e149"],
+          "14.6.0": ["0x99bed", "0x99c38", "0x99c75"],
+          "15.8.3": ["0x98517", "0x98562", "0x9859f"],
+          "26.7.1": ["0x611b", "0x6166", "0x61a3"]
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -209,6 +291,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "VAAcceleratorInfo::identify",
+        "verified_offsets": {
+          "13.6.2": {"VA1": "0x4914", "VA2": "0x4914"},
+          "14.6.0": {"VA1": "0x1541", "VA2": "0x1541"},
+          "15.8.3": {"VA1": "0xb91", "VA2": "0xb91"},
+          "26.7.1": {"VA1": "0xb91", "VA2": "0xf49"}
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -230,6 +322,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "VAAddrLibInterface::init (chipFamily)",
+        "verified_offsets": {
+          "13.6.2": {"VA1": "0x61c2", "VA2": "0x61c2"},
+          "14.6.0": {"VA1": "0x2d9c", "VA2": "0x2d9c"},
+          "15.8.3": {"VA1": "0x2449", "VA2": "0x2449"},
+          "26.7.1": {"VA1": "0x2449", "VA2": "0x24a9"}
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -251,6 +353,10 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "VAAddrLibInterface::init (family, post vda-addrlib-init-chip)"
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -271,6 +377,15 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 5,
+      "source": {
+        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "Addr::Lib::Create",
+        "verified_offsets": {
+          "14.6.0": {"VA1": "0x63c13", "VA2": "0x63c13"},
+          "15.8.3": {"VA1": "0x61c63", "VA2": "0x61c63"},
+          "26.7.1": {"VA1": "0x61093", "VA2": "0x26f3"}
+        }
+      },
       "variants": [
         {
           "darwin_min": 23,
@@ -292,6 +407,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "VAFactory::createGraphicsEngine / createImageBlt",
+        "verified_offsets": {
+          "13.6.2": ["0xdc64", "0xdcfd"],
+          "14.6.0": ["0xa710", "0xa7a9"],
+          "15.8.3": ["0x9bd0", "0x9c69"],
+          "26.7.1": ["0xe1a8", "0xe241"]
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -313,6 +438,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 3,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "VAFactory color/dither/deblock processors",
+        "verified_offsets": {
+          "13.6.2": ["0xda14", "0xdad6", "0xdb58"],
+          "14.6.0": ["0xa4c0", "0xa582", "0xa604"],
+          "15.8.3": ["0x9980", "0x9a42", "0x9ac4"],
+          "26.7.1": ["0xdf58", "0xe01a", "0xe09c"]
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -334,6 +469,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "Vcn2EncCommand::getFeedbackSize",
+        "verified_offsets": {
+          "13.6.2": "0x4cfb4",
+          "14.6.0": "0x499f4",
+          "15.8.3": "0x47f84",
+          "26.7.1": "0x4b0d0"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -355,6 +500,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "AVDVcn2(Avc/Hevc)EncDataProcessor::ProcessEncodeStatus",
+        "verified_offsets": {
+          "13.6.2": ["0x4e63c", "0x4f7ee"],
+          "14.6.0": ["0x4b0a1", "0x4c279"],
+          "15.8.3": ["0x49623", "0x4a829"],
+          "26.7.1": ["0x4c71b", "0x4d8e1"]
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -385,6 +540,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AppleGVA"],
+        "symbol": "AVDGetGPUAccelerators",
+        "verified_offsets": {
+          "13.6.2": "0x26bdb",
+          "14.6.0": "0x24ec6",
+          "15.8.3": "0x24418",
+          "26.7.1": "0x23ddb"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -433,6 +598,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["VideoToolbox"],
+        "symbol": "_VTIsMetalDeviceSlotted",
+        "verified_offsets": {
+          "13.6.2": "0x51a6",
+          "14.6.0": "0x65f1",
+          "15.8.3": "0x3f62",
+          "26.7.1": "0x41d4"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -454,6 +629,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "Gfx9ConvertChipFamilyVegaToRV",
+        "verified_offsets": {
+          "13.6.2": {"VA1": "0x7ee70", "VA2": "0x7ee70"},
+          "14.6.0": {"VA1": "0x794f0", "VA2": "0x794f0"},
+          "15.8.3": {"VA1": "0x77770", "VA2": "0x77770"},
+          "26.7.1": {"VA1": "0x76ba0", "VA2": "0x2b00"}
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -484,6 +669,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 2,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "Vcn2Encoder::setEncodeParams",
+        "verified_offsets": {
+          "13.6.2": ["0x4baf8", "0x50b40"],
+          "14.6.0": ["0x48526", "0x4d622"],
+          "15.8.3": ["0x46af5", "0x4bba1"],
+          "26.7.1": ["0x49c4f", "0x4ec3f"]
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -514,6 +709,18 @@
       "group": "metal",
       "target": "gl_driver",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000GLDriver"],
+        "symbol": "_gldExecuteKernel",
+        "verified_offsets": {
+          "13.6.7": "0x55249",
+          "14.3": "0x550d8",
+          "14.8.9": "0x55a48",
+          "15.6": "0x54933",
+          "15.8.1": "0x54933",
+          "26.7.1": "0x5412d"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -558,6 +765,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "Vcn2EncCommand::Vcn2EncCommand",
+        "verified_offsets": {
+          "13.6.2": "0x4c5b8",
+          "14.6.0": "0x48ff8",
+          "15.8.3": "0x47594",
+          "26.7.1": "0x4a6ec"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -579,6 +796,16 @@
       "group": "vda",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonVADriver2"],
+        "symbol": "Vcn2EncCommand::Vcn2EncCommand (zero-init size)",
+        "verified_offsets": {
+          "13.6.2": "0x4c5c8",
+          "14.6.0": "0x49008",
+          "15.8.3": "0x475a4",
+          "26.7.1": "0x4a6fc"
+        }
+      },
       "variants": [
         {
           "darwin_min": 22,
@@ -600,6 +827,15 @@
       "group": "metal",
       "target": "shared_cache",
       "max_hits": 1,
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "symbol": "amdMtl_HWL_InitUBMHwRegFields",
+        "verified_offsets": {
+          "14.6.0": "0x6d0d6",
+          "15.8.3": "0x6c446",
+          "26.7.1": "0x99106"
+        }
+      },
       "variants": [
         {
           "darwin_min": 23,
@@ -623,6 +859,10 @@
       "max_hits": 5,
       "core_min_hits": 1,
       "dynamic_param": "addrlib_cs2",
+      "source": {
+        "binaries": ["AMDRadeonX5000MTLDriver", "AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "symbol": "Addr::V2::Gfx9Lib::HwlConvertChipFamily (cs[2] alignment flags)"
+      },
       "variants": [
         {
           "darwin_min": 23,
