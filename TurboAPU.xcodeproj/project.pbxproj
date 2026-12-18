@@ -297,7 +297,7 @@
 					"DEBUG=1",
 					"LILU_KEXTPATCH_SUPPORT=1",
 					"PRODUCT_NAME=TurboAPU",
-					"MODULE_VERSION=0.7.0",
+					"MODULE_VERSION=0.7.1",
 					"$(inherited)",
 				);
 				HEADER_SEARCH_PATHS = (
@@ -341,7 +341,7 @@
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"LILU_KEXTPATCH_SUPPORT=1",
 					"PRODUCT_NAME=TurboAPU",
-					"MODULE_VERSION=0.7.0",
+					"MODULE_VERSION=0.7.1",
 					"$(inherited)",
 				);
 				HEADER_SEARCH_PATHS = (
@@ -368,7 +368,7 @@
 				MODULE_NAME = io.github.weachy.TurboAPU;
 				MODULE_START = TurboAPU_kern_start;
 				MODULE_STOP = TurboAPU_kern_stop;
-				MODULE_VERSION = 0.7.0;
+				MODULE_VERSION = 0.7.1;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.weachy.TurboAPU;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				WRAPPER_EXTENSION = kext;
@@ -382,7 +382,7 @@
 				MODULE_NAME = io.github.weachy.TurboAPU;
 				MODULE_START = TurboAPU_kern_start;
 				MODULE_STOP = TurboAPU_kern_stop;
-				MODULE_VERSION = 0.7.0;
+				MODULE_VERSION = 0.7.1;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.weachy.TurboAPU;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				WRAPPER_EXTENSION = kext;
