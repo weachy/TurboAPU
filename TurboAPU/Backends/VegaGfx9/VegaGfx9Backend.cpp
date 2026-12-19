@@ -134,8 +134,10 @@ void VegaGfx9Backend::processPatcher(KernelPatcher& patcher) {
     DriverMatch::processPatcher(patcher, hwProfile);
     DriverMatch::apply(*pciDev, hwProfile);
     const auto fw = FirmwareStore::requiredFirmware(hwProfile);
-    DBGLOG("TurboAPU", "VegaGfx9 firmware profile: gpu_info=%s dmcu=%s",
-           fw.gpuInfoName != nullptr ? fw.gpuInfoName : "none", fw.dmcuName != nullptr ? fw.dmcuName : "none");
+    const size_t preloaded = FirmwareStore::preloadForProfile(hwProfile);
+    DBGLOG("TurboAPU", "VegaGfx9 firmware profile: gpu_info=%s dmcu=%s preloaded=%zu",
+           fw.gpuInfoName != nullptr ? fw.gpuInfoName : "none", fw.dmcuName != nullptr ? fw.dmcuName : "none",
+           preloaded);
     Subsystems::UserSpace::UserPatchEngine::processPatcher(patcher);
     auto* igpu = pciDev->igpu();
     Subsystems::UserSpace::UserPatchEngine::publishDiagnostics(igpu);

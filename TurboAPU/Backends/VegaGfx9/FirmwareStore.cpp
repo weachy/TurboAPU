@@ -590,6 +590,22 @@ const uint8_t* FirmwareStore::findEmbedded(const char* name, size_t& outSize) {
     return nullptr;
 }
 
+size_t FirmwareStore::preloadForProfile(const HardwareProfile& profile) {
+    static constexpr FirmwareRole kAllRoles[] = {
+        FirmwareRole::GpuInfo, FirmwareRole::Dmcu, FirmwareRole::Ce,   FirmwareRole::Me,
+        FirmwareRole::Mec,     FirmwareRole::Mec2, FirmwareRole::Pfp,  FirmwareRole::Rlc,
+        FirmwareRole::Sdma,    FirmwareRole::Vcn,  FirmwareRole::Asd,  FirmwareRole::Ta,
+    };
+    size_t loaded = 0u;
+    for (size_t i = 0; i < sizeof(kAllRoles) / sizeof(kAllRoles[0]); ++i) {
+        size_t sz = 0u;
+        if (getFirmwareForRole(profile, kAllRoles[i], sz) != nullptr && sz > 0u) {
+            ++loaded;
+        }
+    }
+    return loaded;
+}
+
 size_t FirmwareStore::embeddedCount() {
     size_t count = 0;
     while (kEmbeddedFirmwareTable[count].name != nullptr) {

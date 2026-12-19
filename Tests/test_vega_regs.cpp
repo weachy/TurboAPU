@@ -62,6 +62,7 @@ int main() {
         for (const auto& pair : ids) {
             const auto prof = lookupApuProfile(pair[0], static_cast<uint8_t>(pair[1]));
             assert(resolveGfx9ChipRev(prof) == 0x8Du);
+            assert(FirmwareStore::preloadForProfile(prof) == 12U);
             assert(verifyRequiredFirmwareSet(prof).allPresent());
             assert(queryEmbeddedUcodeVersion(prof, FirmwareRole::Ce) > 0);
             assert(queryEmbeddedUcodeVersion(prof, FirmwareRole::Pfp) > 0);

@@ -40,6 +40,7 @@ public:
     static const char* firmwareNameForRole(const HardwareProfile& profile, FirmwareRole role);
     static const uint8_t* getFirmwareForRole(const HardwareProfile& profile, FirmwareRole role, size_t& outSize);
     static const uint8_t* findEmbedded(const char* name, size_t& outSize);
+    static size_t preloadForProfile(const HardwareProfile& profile);
     static size_t embeddedCount();
 };
 
