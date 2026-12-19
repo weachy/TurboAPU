@@ -49,9 +49,6 @@ inline constexpr uint8_t selectCodecMask(const HardwareProfile& profile, const C
     if (!cfg.disableHevc) {
         mask |= CodecHevc;
     }
-    if (profile.vcn == VcnVersion::Vcn22 && !cfg.disableVp9) {
-        mask |= CodecVp9;
-    }
     return mask;
 }
 

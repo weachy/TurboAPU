@@ -77,12 +77,11 @@ int main() {
 
         Config cfg {};
         auto flags = computeUserPatchFlags(cfg);
-        assert(flags.enableMetalSeFix && flags.enableGlDualSource && flags.enableVp9 && flags.enableApfsVerifyRestore);
+        assert(flags.enableMetalSeFix && flags.enableGlDualSource && flags.enableVda && flags.enableApfsVerifyRestore);
 
-        cfg.disableVp9 = true;
-        assert(!computeUserPatchFlags(cfg).enableVp9);
-        // The APFS verify-restore hook only covers the standalone GLDriver, which
-        // is the sole on-disk patch target, so it must follow the GLDriver rule set.
+        cfg.disableVda = true;
+        assert(!computeUserPatchFlags(cfg).enableVda);
+        // The APFS verify-restore hook covers both GLDriver and dyld_shared_cache.
         assert(computeUserPatchFlags(cfg).enableApfsVerifyRestore);
 
         Config noGl {};
@@ -92,7 +91,7 @@ int main() {
         // dyld_shared_cache on macOS 26 Cryptex OS DMG also requires APFS
         // verify-restore even when GLDriver patching is disabled.
         assert(noGlFlags.enableApfsVerifyRestore);
-        assert(noGlFlags.enableMetalSeFix && noGlFlags.enableVp9);
+        assert(noGlFlags.enableMetalSeFix && noGlFlags.enableVda);
     }
 
     // 1a. APFS vnop_verify clean-shadow restore: only the recorded GLDriver site
@@ -170,9 +169,9 @@ int main() {
     {
         Config cfg {};
         auto renoir = lookupApuProfile(0x1636, 0x00);
-        assert(selectCodecMask(renoir, cfg, false) == (CodecAvc | CodecHevc | CodecVp9));
-        cfg.disableVp9 = true;
         assert(selectCodecMask(renoir, cfg, false) == (CodecAvc | CodecHevc));
+        cfg.disableHevc = true;
+        assert(selectCodecMask(renoir, cfg, false) == CodecAvc);
 
         auto raven = lookupApuProfile(0x15DD, 0x81);
         assert(selectCodecMask(raven, Config {}, false) == CodecNone);

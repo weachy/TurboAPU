@@ -72,7 +72,6 @@ struct UserPatchFlags {
     bool enableMetalSeFix {true};
     bool enableGlDualSource {true};
     bool enableVda {true};
-    bool enableVp9 {true};
     bool enableApfsVerifyRestore {true};
 };
 
@@ -116,14 +115,13 @@ inline constexpr UserPatchFlags computeUserPatchFlags(const Config& cfg) {
     const bool metalSeFix   = true;
     const bool glDualSource = !cfg.disableGlFix;
     const bool vda          = !cfg.disableVda;
-    const bool vp9          = !cfg.disableVp9 && !cfg.disableVda;
 
     // On macOS 26+, dyld_shared_cache lives on the Cryptex OS DMG and also
     // undergoes APFS verification via _apfs_vnop_verify, so any active
     // user-space patch target requires the APFS verify-restore hook.
-    const bool anyUserTargeted = metalSeFix || glDualSource || vda || vp9;
+    const bool anyUserTargeted = metalSeFix || glDualSource || vda;
 
-    return {metalSeFix, glDualSource, vda, vp9, anyUserTargeted};
+    return {metalSeFix, glDualSource, vda, anyUserTargeted};
 }
 
 /**
@@ -206,8 +204,8 @@ struct CachedSite {
  */
 class PagePatchCache {
 public:
-    static constexpr uint32_t kCapacity = 256;
-    static constexpr uint32_t kMaxSites = 64;
+    static constexpr uint32_t kCapacity = 512;
+    static constexpr uint32_t kMaxSites = 128;
 
 #ifdef KERNEL
     /// Allocates the spin lock. Safe to call repeatedly; call before first use.

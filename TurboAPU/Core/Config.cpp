@@ -25,7 +25,6 @@ bool hasBootArg(const char* name) {
 
 void Config::init() {
     gConfig.debug         = hasBootArg("-tadbg");
-    gConfig.disableVp9    = hasBootArg("-tanovp9");
     gConfig.disableVda    = hasBootArg("-tanovda");
     gConfig.disableHevc   = hasBootArg("-tanohevc");
     gConfig.disableGlFix  = hasBootArg("-tanoglfix");

@@ -49,7 +49,6 @@ inline constexpr uint32_t computeTargetMinGfxclk(uint32_t minFreq, uint32_t maxF
 struct Config {
     bool debug {false};         // -tadbg
     GpuPerfMode gpuPerfMode {GpuPerfMode::Balanced}; // -taperf=0|1|2 (default 1)
-    bool disableVp9 {false};    // -tanovp9
     bool disableVda {false};    // -tanovda
     bool disableHevc {false};   // -tanohevc
     bool disableGlFix {false};  // -tanoglfix

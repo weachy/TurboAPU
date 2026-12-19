@@ -23,7 +23,6 @@
 | `-tadbg` | Enable verbose debug logging |
 | `-tabeta` | Enable loading on unsupported beta macOS versions |
 | `-taperf=0\|1\|2` | SMU12 minimum GFXCLK floor profile (`0`=Eco, `1`=Balanced default, `2`=Extreme) |
-| `-tanovp9` | Disable VP9 user-space decode patches |
 | `-tanovda` | Disable all hardware video acceleration (VCN) |
 | `-tanohevc` | Restrict video acceleration to AVC/H.264 |
 | `-tanoglfix` | Disable user-space OpenGL/Metal/VDA patches |

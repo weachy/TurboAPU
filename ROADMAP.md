@@ -8,8 +8,6 @@
 - VCN2 `X5000 <-> X6000` media bridge with `processCommand` guard and `MMHUB` `VM_FAULT_INFO` reset recovery.
 
 ## `v0.7.x` — Vega Media, Hardening & Cross-Version Polish
-- Gate high-frequency diagnostic probes (e.g. `wrapSwsAdvance` and pure observation counters in `AccelX5000`) behind `-tadbg` so Release builds avoid hot-path trampoline overhead.
-- Expand `PagePatchCache::kMaxSites` from `64` to `128` for comfortable headroom across future patch rules, and remove unused `-tanovp9` / `disableVp9` dead configuration.
 - Resolve VCN2 hardware encode (`H.264` / `HEVC`) on macOS 13 (`Ventura`) and macOS 14 (`Sonoma`).
 - Expand live-machine test coverage across Raven / Picasso (`DCN 1.0` / `VCN 1.0`), Renoir / Lucienne, Cezanne, and Barcelo-R APUs.
 - Add unit tests for dynamic `Specs/*.json` parameter injection and automate tagged Release packaging with SHA-256 checksums.

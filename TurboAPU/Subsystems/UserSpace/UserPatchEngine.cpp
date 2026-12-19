@@ -361,9 +361,9 @@ void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
     SYSLOG("TurboAPU", "UserPatchEngine: cs_validate_page=%d cs_validate_range=%d",
            gOrgCsValidatePage != 0 ? 1 : 0, gOrgCsValidateRange != 0 ? 1 : 0);
 
-    DBGLOG("TurboAPU", "UserPatchEngine: health=%s metalSE=%d glFix=%d vp9=%d",
+    DBGLOG("TurboAPU", "UserPatchEngine: health=%s metalSE=%d glFix=%d vda=%d",
            subsystemHealthName(gStatus.health), flags.enableMetalSeFix ? 1 : 0, flags.enableGlDualSource ? 1 : 0,
-           flags.enableVp9 ? 1 : 0);
+           flags.enableVda ? 1 : 0);
 }
 
 void UserPatchEngine::processApfs(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size) {
