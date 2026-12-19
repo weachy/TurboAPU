@@ -31,6 +31,26 @@ int main() {
         assert(raven2.family == ApuFamily::Raven2);
         assert(raven2.dcn == DcnVersion::Dcn10);
         assert(raven2.supported);
+        assert(raven2.enumeratedRevision == 0x79);
+
+        auto picasso15d8 = lookupApuProfile(0x15D8, 0xC2);
+        assert(picasso15d8.family == ApuFamily::Picasso);
+        assert(picasso15d8.dcn == DcnVersion::Dcn10);
+        assert(picasso15d8.vcn == VcnVersion::Vcn10);
+        assert(picasso15d8.supported);
+        assert(picasso15d8.enumeratedRevision == 0x41);
+
+        auto refinedPicasso = refineApuProfileWithDevRevision(picasso15d8, 0x00);
+        assert(refinedPicasso.family == ApuFamily::Picasso);
+        assert(refinedPicasso.enumeratedRevision == 0x41);
+
+        auto refinedRaven2 = refineApuProfileWithDevRevision(picasso15d8, 0x08);
+        assert(refinedRaven2.family == ApuFamily::Raven2);
+        assert(refinedRaven2.enumeratedRevision == 0x79);
+
+        auto refinedRaven2From15dd = refineApuProfileWithDevRevision(picasso, 0x08);
+        assert(refinedRaven2From15dd.family == ApuFamily::Raven2);
+        assert(refinedRaven2From15dd.enumeratedRevision == 0x79);
 
         auto barcelo7730u = lookupApuProfile(0x15E7, 0xC1);
         assert(barcelo7730u.family == ApuFamily::Barcelo);

@@ -28,6 +28,10 @@ HardwareProfile lookupApuProfile(uint16_t deviceId, uint8_t pciRevision) {
                     "Raven", true, false, 0x01};
 
         case 0x15D8:
+            if (pciRevision >= 0xC0) {
+                return {deviceId, ApuFamily::Picasso, ApuArchitecture::VegaGfx9, DcnVersion::Dcn10, VcnVersion::Vcn10,
+                        "Picasso", true, false, 0x41};
+            }
             return {deviceId, ApuFamily::Raven2, ApuArchitecture::VegaGfx9, DcnVersion::Dcn10, VcnVersion::Vcn10,
                     "Raven2", true, false, 0x79};
 
@@ -72,6 +76,23 @@ HardwareProfile lookupApuProfile(uint16_t deviceId, uint8_t pciRevision) {
             return {deviceId, ApuFamily::Unknown, ApuArchitecture::Unknown, DcnVersion::None, VcnVersion::None,
                     "Unknown", false, false};
     }
+}
+
+HardwareProfile refineApuProfileWithDevRevision(const HardwareProfile& profile, uint8_t devRevision) {
+    if (profile.dcn != DcnVersion::Dcn10) {
+        return profile;
+    }
+    if (profile.deviceId == 0x15DD || profile.deviceId == 0x15D8) {
+        if (devRevision >= 0x08U) {
+            return {profile.deviceId, ApuFamily::Raven2, ApuArchitecture::VegaGfx9, DcnVersion::Dcn10,
+                    VcnVersion::Vcn10, "Raven2", true, false, 0x79};
+        }
+        if (profile.deviceId == 0x15D8) {
+            return {profile.deviceId, ApuFamily::Picasso, ApuArchitecture::VegaGfx9, DcnVersion::Dcn10,
+                    VcnVersion::Vcn10, "Picasso", true, false, 0x41};
+        }
+    }
+    return profile;
 }
 
 bool isAppleX6000AmdDgpu(uint16_t vendorId, uint16_t deviceId) {

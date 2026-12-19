@@ -74,24 +74,29 @@ void Controller::onPatcherLoad(KernelPatcher& patcher) {
         return;
     }
 
-    SYSLOG("TurboAPU",
-           "APU=%s (0x%04X rev 0x%02X) DCN=%s VCN=%s extGPU=%d extAmdX6000=%d",
-           hwProfile.name, pciDevice.deviceId(), pciDevice.pciRevision(), dcnVersionName(hwProfile.dcn),
-           vcnVersionName(hwProfile.vcn), pciDevice.hasExternalGpu() ? 1 : 0,
-           pciDevice.hasExternalAmdX6000Gpu() ? 1 : 0);
-
     if (hwProfile.architecture == ApuArchitecture::VegaGfx9) {
         auto& backend = VegaGfx9::VegaGfx9Backend::singleton();
         backend.configure(pciDevice);
         if (backend.init()) {
             activeBackend = &backend;
             pciDevice.mapMmio();
+            hwProfile     = refineApuProfileWithDevRevision(hwProfile, pciDevice.readDevRevision());
+            SYSLOG("TurboAPU",
+                   "APU=%s (0x%04X rev 0x%02X devRev 0x%X) DCN=%s VCN=%s extGPU=%d extAmdX6000=%d",
+                   hwProfile.name, pciDevice.deviceId(), pciDevice.pciRevision(), pciDevice.readDevRevision(),
+                   dcnVersionName(hwProfile.dcn), vcnVersionName(hwProfile.vcn), pciDevice.hasExternalGpu() ? 1 : 0,
+                   pciDevice.hasExternalAmdX6000Gpu() ? 1 : 0);
             pciDevice.publishDiagnostics(hwProfile, "vega-gfx9-active");
             activeBackend->processPatcher(patcher);
             return;
         }
     }
 
+    SYSLOG("TurboAPU",
+           "APU=%s (0x%04X rev 0x%02X) DCN=%s VCN=%s extGPU=%d extAmdX6000=%d",
+           hwProfile.name, pciDevice.deviceId(), pciDevice.pciRevision(), dcnVersionName(hwProfile.dcn),
+           vcnVersionName(hwProfile.vcn), pciDevice.hasExternalGpu() ? 1 : 0,
+           pciDevice.hasExternalAmdX6000Gpu() ? 1 : 0);
     pciDevice.publishDiagnostics(hwProfile, "phase1-ready");
 }
 

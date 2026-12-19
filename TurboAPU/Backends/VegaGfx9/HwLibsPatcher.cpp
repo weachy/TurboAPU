@@ -734,16 +734,26 @@ void HwLibsPatcher::processHWLibs(KernelPatcher& patcher, size_t id, mach_vm_add
         addr != 0) {
         if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) == KERN_SUCCESS) {
             auto patchInitCaps = [&](uint32_t matchId) -> bool {
+                CailAsicCapsInitEntry* target = nullptr;
                 for (auto* row = reinterpret_cast<CailAsicCapsInitEntry*>(addr); row->deviceId != 0xFFFFFFFFULL;
                      ++row) {
                     if (row->familyId == 0x8EU && row->deviceId == matchId) {
-                        row->deviceId    = pci.deviceId();
-                        row->revision    = devRev;
-                        row->extRevision = extRev;
-                        row->pciRevision = 0xFFFFFFFFULL;
-                        nativeDdiCaps    = row->ddiCaps;
-                        return true;
+                        if (row->revision == devRev) {
+                            target = row;
+                            break;
+                        }
+                        if (target == nullptr) {
+                            target = row;
+                        }
                     }
+                }
+                if (target != nullptr) {
+                    target->deviceId    = pci.deviceId();
+                    target->revision    = devRev;
+                    target->extRevision = extRev;
+                    target->pciRevision = 0xFFFFFFFFULL;
+                    nativeDdiCaps       = target->ddiCaps;
+                    return true;
                 }
                 return false;
             };

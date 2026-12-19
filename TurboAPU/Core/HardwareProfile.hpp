@@ -81,6 +81,13 @@ struct HardwareProfile {
 HardwareProfile lookupApuProfile(uint16_t deviceId, uint8_t pciRevision);
 
 /**
+ * Refines a DCN 1.0 APU profile (0x15DD / 0x15D8) using the NBIO hardware
+ * device revision (RCC_DEV0_EPF0_STRAP0[27:24]): devRevision >= 8 denotes
+ * Raven2 silicon regardless of PCI revision ID.
+ */
+HardwareProfile refineApuProfileWithDevRevision(const HardwareProfile& profile, uint8_t devRevision);
+
+/**
  * Returns true when (vendorId, deviceId) belongs to an AMD discrete GPU
  * natively supported by Apple's AMDRadeonX6000 (Navi 10/12/14/21/22/23).
  */
