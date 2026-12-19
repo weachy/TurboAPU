@@ -38,6 +38,7 @@ jobs:
         with:
           name: TurboAPU-kexts
           path: |
+            README.md
             build/Debug/TurboAPU.kext
             build/Release/TurboAPU.kext
           retention-days: 14
