@@ -722,9 +722,12 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
     } else {
         patcher.clearError();
     }
-    tx.routeRequired(id, "__ZN32AMDRadeonX5000_AMDVega10Hardware23initializeHWWorkaroundsEv",
-                     reinterpret_cast<mach_vm_address_t>(wrapVega10Workarounds), gOrgVega10Workarounds, slide, size,
-                     false);
+    if (Config::current().debug) {
+        PatchUtils::routeSymbolSafe(patcher, id,
+                                    "__ZN32AMDRadeonX5000_AMDVega10Hardware23initializeHWWorkaroundsEv",
+                                    reinterpret_cast<mach_vm_address_t>(wrapVega10Workarounds), gOrgVega10Workarounds,
+                                    slide, size, false);
+    }
 
     gPm4EngineMC = reinterpret_cast<const OSMetaClass*>(
         patcher.solveSymbol(id, "__ZN31AMDRadeonX5000_AMDGFX9PM4Engine10gMetaClassE", slide, size));
@@ -745,10 +748,13 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
                      reinterpret_cast<mach_vm_address_t>(wrapGetHWChannel), gOrgGetHWChannel, slide, size);
     tx.routeRequired(id, "__ZN26AMDRadeonX5000_AMDHWMemory17adjustVRAMAddressEy",
                      reinterpret_cast<mach_vm_address_t>(wrapAdjustVRAMAddress), gOrgAdjustVRAMAddress, slide, size);
-    tx.routeRequired(id, "__ZN43AMDRadeonX5000_AMDVega10GraphicsAccelerator13setDeviceTypeEP11IOPCIDevice",
-                     reinterpret_cast<mach_vm_address_t>(wrapVega10SetDeviceType), gOrgVega10SetDeviceType, slide,
-                     size);
     tx.commit();
+    if (Config::current().debug) {
+        PatchUtils::routeSymbolSafe(patcher, id,
+                                    "__ZN43AMDRadeonX5000_AMDVega10GraphicsAccelerator13setDeviceTypeEP11IOPCIDevice",
+                                    reinterpret_cast<mach_vm_address_t>(wrapVega10SetDeviceType),
+                                    gOrgVega10SetDeviceType, slide, size);
+    }
 
     auto& vram = X5000Memory::gVramFallback;
     vram.fnTotalFreeMemory = reinterpret_cast<decltype(vram.fnTotalFreeMemory)>(
@@ -781,8 +787,6 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
 
     DcnDisplayX5000::install(patcher, id, slide, size, profile);
 
-    PatchUtils::routeSymbolSafe(patcher, id, "__ZN37AMDRadeonX5000_AMDGraphicsAccelerator5probeEP9IOServicePi",
-                                reinterpret_cast<mach_vm_address_t>(wrapAccelProbe), gOrgAccelProbe, slide, size);
     PatchUtils::routeSymbolSafe(patcher, id, "__ZN37AMDRadeonX5000_AMDGraphicsAccelerator5startEP9IOService",
                                 reinterpret_cast<mach_vm_address_t>(wrapAccelStart), gOrgAccelStart, slide, size);
     PatchUtils::routeSymbolSafe(patcher, id,
@@ -793,18 +797,22 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
         patcher, id,
         "__ZN30AMDRadeonX5000_AMDGFX9Hardware4initEP11IOPCIDeviceP28AMDRadeonX5000_IAMDHWHandlerRjP16_GART_PARAMETERSP14_FB_PARAMETERS",
         reinterpret_cast<mach_vm_address_t>(wrapGfx9HwInit), gOrgGfx9HwInit, slide, size);
-    PatchUtils::routeSymbolSafe(
-        patcher, id,
-        "__ZN28AMDRadeonX5000_AMDRTHardware4initEP11IOPCIDeviceP28AMDRadeonX5000_IAMDHWHandlerRjP16_GART_PARAMETERSP14_FB_PARAMETERS",
-        reinterpret_cast<mach_vm_address_t>(wrapRtHwInit), gOrgRtHwInit, slide, size);
-    PatchUtils::routeSymbolSafe(
-        patcher, id,
-        "__ZN26AMDRadeonX5000_AMDHardware4initEP11IOPCIDeviceP28AMDRadeonX5000_IAMDHWHandlerRjP16_GART_PARAMETERSP14_FB_PARAMETERS",
-        reinterpret_cast<mach_vm_address_t>(wrapHwInit), gOrgHwInit, slide, size);
-    PatchUtils::routeSymbolSafe(patcher, id, "__ZN26AMDRadeonX5000_AMDHardware9setupCAILEv",
-                                reinterpret_cast<mach_vm_address_t>(wrapSetupCail), gOrgSetupCail, slide, size);
     PatchUtils::routeSymbolSafe(patcher, id, "__ZN28AMDRadeonX5000_AMDRTHardware13initializeTtlEP16_GART_PARAMETERS",
                                 reinterpret_cast<mach_vm_address_t>(wrapInitializeTtl), gOrgInitializeTtl, slide, size);
+    if (Config::current().debug) {
+        PatchUtils::routeSymbolSafe(patcher, id, "__ZN37AMDRadeonX5000_AMDGraphicsAccelerator5probeEP9IOServicePi",
+                                    reinterpret_cast<mach_vm_address_t>(wrapAccelProbe), gOrgAccelProbe, slide, size);
+        PatchUtils::routeSymbolSafe(
+            patcher, id,
+            "__ZN28AMDRadeonX5000_AMDRTHardware4initEP11IOPCIDeviceP28AMDRadeonX5000_IAMDHWHandlerRjP16_GART_PARAMETERSP14_FB_PARAMETERS",
+            reinterpret_cast<mach_vm_address_t>(wrapRtHwInit), gOrgRtHwInit, slide, size);
+        PatchUtils::routeSymbolSafe(
+            patcher, id,
+            "__ZN26AMDRadeonX5000_AMDHardware4initEP11IOPCIDeviceP28AMDRadeonX5000_IAMDHWHandlerRjP16_GART_PARAMETERSP14_FB_PARAMETERS",
+            reinterpret_cast<mach_vm_address_t>(wrapHwInit), gOrgHwInit, slide, size);
+        PatchUtils::routeSymbolSafe(patcher, id, "__ZN26AMDRadeonX5000_AMDHardware9setupCAILEv",
+                                    reinterpret_cast<mach_vm_address_t>(wrapSetupCail), gOrgSetupCail, slide, size);
+    }
 
     // Read GFXOFF flag offset BEFORE routing isGfxOffSupportedEv.
     //
@@ -874,18 +882,20 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
         patcher, id, "__ZN34AMDRadeonX5000_AMDAccelDisplayPipe27processTransactionInterruptEP8OSObjectPv",
         reinterpret_cast<mach_vm_address_t>(wrapProcessTransactionInterrupt), gOrgProcessTransactionInterrupt, slide,
         size);
-    PatchUtils::routeSymbolSafe(
-        patcher, id, "__ZN26AMDRadeonX5000_AMDHardware8initCAILEv",
-        reinterpret_cast<mach_vm_address_t>(wrapBoolProbe1<&gOrgInitCAIL, &gInitCailCalls, &gInitCailOk>),
-        gOrgInitCAIL, slide, size);
-    PatchUtils::routeSymbolSafe(
-        patcher, id, "__ZN26AMDRadeonX5000_AMDHardware19initializeHWEnginesEv",
-        reinterpret_cast<mach_vm_address_t>(wrapBoolProbe1<&gOrgInitHWEngines, &gInitHwEngCalls, &gInitHwEngOk>),
-        gOrgInitHWEngines, slide, size);
-    PatchUtils::routeSymbolSafe(
-        patcher, id, "__ZN26AMDRadeonX5000_AMDHardware17setupAlignManagerEv",
-        reinterpret_cast<mach_vm_address_t>(wrapBoolProbe1<&gOrgSetupAlignManager, &gSetupAlignCalls, &gSetupAlignOk>),
-        gOrgSetupAlignManager, slide, size);
+    if (Config::current().debug) {
+        PatchUtils::routeSymbolSafe(
+            patcher, id, "__ZN26AMDRadeonX5000_AMDHardware8initCAILEv",
+            reinterpret_cast<mach_vm_address_t>(wrapBoolProbe1<&gOrgInitCAIL, &gInitCailCalls, &gInitCailOk>),
+            gOrgInitCAIL, slide, size);
+        PatchUtils::routeSymbolSafe(
+            patcher, id, "__ZN26AMDRadeonX5000_AMDHardware19initializeHWEnginesEv",
+            reinterpret_cast<mach_vm_address_t>(wrapBoolProbe1<&gOrgInitHWEngines, &gInitHwEngCalls, &gInitHwEngOk>),
+            gOrgInitHWEngines, slide, size);
+        PatchUtils::routeSymbolSafe(
+            patcher, id, "__ZN26AMDRadeonX5000_AMDHardware17setupAlignManagerEv",
+            reinterpret_cast<mach_vm_address_t>(wrapBoolProbe1<&gOrgSetupAlignManager, &gSetupAlignCalls, &gSetupAlignOk>),
+            gOrgSetupAlignManager, slide, size);
+    }
 
     // Single-SDMA enforcement in startHWEngines & channelTypes
     if (const auto startHw = patcher.solveSymbol(id, "__ZN26AMDRadeonX5000_AMDHardware14startHWEnginesEv", slide, size);
