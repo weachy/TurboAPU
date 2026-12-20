@@ -18,9 +18,14 @@
 #include <IOKit/IOService.h>
 #include <IOKit/graphics/IOFramebuffer.h>
 #include <IOKit/graphics/IOGraphicsTypes.h>
+#include <IOKit/pwr_mgt/IOPM.h>
+#include <IOKit/pwr_mgt/RootDomain.h>
+#include <kern/thread_call.h>
+#include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSNumber.h>
+#include <libkern/c++/OSString.h>
 #include <pexpert/pexpert.h>
 
 namespace TurboAPU::VegaGfx9 {
@@ -34,14 +39,18 @@ constexpr uint32_t kDefaultMaxMillinits = 400000U;
 
 using SetBacklightPwmFn  = bool (*)(void* link, uint32_t pwmValue, uint32_t unknown);
 using SetBacklightNitsFn = bool (*)(void* link, bool smooth, uint32_t millinits, uint32_t transitionMs);
+using DceSetBacklightFn  = void (*)(void* panelCntl, uint32_t pwm);
+using PanelCntlHwInitFn  = uint32_t (*)(void* panelCntl);
 using LinkCreateFn       = void* (*)(void* initData);
 using SetAttrFn          = IOReturn (*)(IOService* fb, IOIndex connectIndex, IOSelect attr, uintptr_t value);
 using GetAttrFn          = IOReturn (*)(IOService* fb, IOIndex connectIndex, IOSelect attr, uintptr_t* value);
 using SetDisplayFn       = bool (*)(IOService* self, void* display);
 
 bool gBacklightActive                = false;
+bool gIsDcn10                        = false;
 bool gAuxOledMode                    = false;
 bool gFormatPatched                  = false;
+bool gWasAsleep                      = false;
 uint32_t gPanelFamOffset             = 0;
 
 uint32_t resolvePanelFamilyOffset(mach_vm_address_t setDispAddr) {
@@ -58,14 +67,19 @@ uint32_t resolvePanelFamilyOffset(mach_vm_address_t setDispAddr) {
     return 0U;
 }
 void* gEmbeddedLink                  = nullptr;
+void* gPanelCntl                     = nullptr;
 uint32_t gCurLevel                   = 0;
 uint32_t gMaxLevel                   = 0;
 uint32_t gMaxLookupAttempts          = 0;
 uint32_t gBkltSetCount               = 0;
+uint32_t gWakeRestoreStage           = 0;
 IONotifier* gDisplayNotifier         = nullptr;
+thread_call_t gWakeRestoreCall       = nullptr;
 SetBacklightPwmFn gFnSetPwm          = nullptr;
 SetBacklightNitsFn gFnSetNits        = nullptr;
+DceSetBacklightFn gFnDceSetPwm       = nullptr;
 mach_vm_address_t gOrgLinkCreate     = 0;
+mach_vm_address_t gOrgPanelHwInit    = 0;
 mach_vm_address_t gOrgSetAttr        = 0;
 mach_vm_address_t gOrgGetAttr        = 0;
 mach_vm_address_t gOrgPanelSetDisp   = 0;
@@ -102,9 +116,6 @@ uint32_t readLinearBrightnessMax(IOService* entry) {
 uint32_t resolveMaxLevelLazy(IOService* fb) {
     if (gMaxLevel != 0U) {
         return gMaxLevel;
-    }
-    if (gMaxLookupAttempts >= 64U) {
-        return 0U;
     }
     ++gMaxLookupAttempts;
 
@@ -179,8 +190,9 @@ void* wrapLinkCreate(void* initData) {
         return nullptr;
     }
     const uint32_t signalType = *reinterpret_cast<const uint32_t*>(reinterpret_cast<uintptr_t>(link) + 0x38U);
-    if ((signalType == kSignalLvds || signalType == kSignalEdp) && gEmbeddedLink == nullptr) {
+    if (signalType == kSignalLvds || signalType == kSignalEdp) {
         gEmbeddedLink = link;
+        gAuxOledMode  = false;
         if (signalType == kSignalEdp) {
             const uint32_t linkCaps = *reinterpret_cast<const uint32_t*>(reinterpret_cast<uintptr_t>(link) + 0x28CU);
             if ((linkCaps & 1U) != 0U) {
@@ -193,46 +205,104 @@ void* wrapLinkCreate(void* initData) {
     return link;
 }
 
+uint32_t wrapPanelCntlHwInit(void* panelCntl) {
+    gPanelCntl = panelCntl;
+    return gOrgPanelHwInit != 0 ? reinterpret_cast<PanelCntlHwInitFn>(gOrgPanelHwInit)(panelCntl) : 0U;
+}
+
+IOReturn applyBacklightLevel(uint32_t level, uint32_t maxLevel, bool logThis) {
+    if (maxLevel == 0U) {
+        return kIOReturnInternalError;
+    }
+    const uint32_t clamped = clampBrightnessLevel(level, 0U, maxLevel);
+    const uint32_t pct     = (clamped * 100U) / maxLevel;
+    if (gIsDcn10 && gPanelCntl != nullptr && gFnDceSetPwm != nullptr) {
+        const uint32_t dcePwm = (pct >= 100U) ? 0x1FF00U : (((pct * 0xFFU) / 100U) << 8U);
+        gFnDceSetPwm(gPanelCntl, dcePwm);
+        if (logThis) {
+            SYSLOG("TurboAPU", "Backlight: dce level=%u max=%u pct=%u dcePwm=0x%X panel=%p", level, maxLevel, pct,
+                   dcePwm, gPanelCntl);
+        }
+        return kIOReturnSuccess;
+    }
+    if (gEmbeddedLink == nullptr) {
+        if (logThis) {
+            SYSLOG("TurboAPU", "Backlight: FAIL no embedded link (level=%u)", level);
+        }
+        return kIOReturnNoDevice;
+    }
+    const auto mode = selectBacklightMode(true, gAuxOledMode, Config::current().forceOledAux);
+    if (mode == BacklightMode::AuxOledNits && gFnSetNits != nullptr) {
+        const uint32_t minAux = (kDefaultMaxMillinits * 2U) / 100U;
+        uint32_t auxVal = static_cast<uint32_t>((static_cast<uint64_t>(kDefaultMaxMillinits) * clamped) / maxLevel);
+        if (auxVal < minAux) {
+            auxVal = minAux;
+        }
+        const bool ok = gFnSetNits(gEmbeddedLink, true, auxVal, 50U);
+        if (logThis || !ok) {
+            SYSLOG("TurboAPU", "Backlight: nits=%u level=%u max=%u ok=%d", auxVal, level, maxLevel, ok ? 1 : 0);
+        }
+        return ok ? kIOReturnSuccess : kIOReturnDeviceError;
+    }
+    if (gFnSetPwm != nullptr) {
+        const uint32_t pwm = (pct * 0xFFFFU) / 100U;
+        const bool ok      = gFnSetPwm(gEmbeddedLink, pwm, 0U);
+        if (logThis || !ok) {
+            SYSLOG("TurboAPU", "Backlight: level=%u max=%u pct=%u pwm=0x%X ok=%d link=%p", level, maxLevel, pct, pwm,
+                   ok ? 1 : 0, gEmbeddedLink);
+        }
+        return ok ? kIOReturnSuccess : kIOReturnDeviceError;
+    }
+    if (logThis) {
+        SYSLOG("TurboAPU", "Backlight: FAIL gFnSetPwm=null (aux=%d)", gAuxOledMode ? 1 : 0);
+    }
+    return kIOReturnDeviceError;
+}
+
+void scheduleWakeRestore(uint32_t delayMs);
+
+void wakeRestoreCallback(thread_call_param_t, thread_call_param_t) {
+    static constexpr uint32_t kDelaysMs[] = {1500U, 3500U};
+    if (!gWasAsleep && gCurLevel > 0U && gMaxLevel > 0U) {
+        applyBacklightLevel(gCurLevel, gMaxLevel, gWakeRestoreStage == 0U);
+    }
+    ++gWakeRestoreStage;
+    if (!gWasAsleep && gWakeRestoreStage < (sizeof(kDelaysMs) / sizeof(kDelaysMs[0]))) {
+        scheduleWakeRestore(kDelaysMs[gWakeRestoreStage]);
+    }
+}
+
+void scheduleWakeRestore(uint32_t delayMs) {
+    if (gWakeRestoreCall == nullptr) {
+        gWakeRestoreCall = thread_call_allocate(wakeRestoreCallback, nullptr);
+    }
+    if (gWakeRestoreCall != nullptr) {
+        uint64_t deadline = 0;
+        clock_interval_to_deadline(delayMs, kMillisecondScale, &deadline);
+        thread_call_enter_delayed(gWakeRestoreCall, deadline);
+    }
+}
+
 IOReturn wrapSetAttributeForConnection(IOService* fb, IOIndex connectIndex, IOSelect attr, uintptr_t value) {
     const IOReturn ret = gOrgSetAttr != 0 ? reinterpret_cast<SetAttrFn>(gOrgSetAttr)(fb, connectIndex, attr, value)
                                           : kIOReturnUnsupported;
     if (attr != kAttrBklt) {
         return ret;
     }
-    gCurLevel = static_cast<uint32_t>(value);
-    if (gEmbeddedLink == nullptr) {
-        return kIOReturnNoDevice;
-    }
+    gCurLevel        = static_cast<uint32_t>(value);
+    const uint32_t n = __atomic_fetch_add(&gBkltSetCount, 1U, __ATOMIC_RELAXED);
     // Resolve on first real use: the parameter dictionary is only complete after
     // AppleIntelPanelA::setDisplay has registered linear-brightness (see resolveMaxLevelLazy).
     if (gMaxLevel == 0U) {
         resolveMaxLevelLazy(fb);
     }
     if (gMaxLevel == 0U) {
+        if (n < 4U) {
+            SYSLOG("TurboAPU", "Backlight: bklt#%u FAIL max=0 (link=%p level=%u)", n, gEmbeddedLink, gCurLevel);
+        }
         return kIOReturnInternalError;
     }
-    const auto mode = selectBacklightMode(true, gAuxOledMode, Config::current().forceOledAux);
-    if (mode == BacklightMode::AuxOledNits && gFnSetNits != nullptr) {
-        const uint32_t minAux = (kDefaultMaxMillinits * 2U) / 100U;
-        uint32_t auxVal = static_cast<uint32_t>((static_cast<uint64_t>(kDefaultMaxMillinits) * gCurLevel) / gMaxLevel);
-        if (auxVal < minAux) {
-            auxVal = minAux;
-        }
-        return gFnSetNits(gEmbeddedLink, true, auxVal, 50U) ? kIOReturnSuccess : kIOReturnDeviceError;
-    }
-    if (gFnSetPwm != nullptr) {
-        const uint32_t clamped = clampBrightnessLevel(gCurLevel, 0U, gMaxLevel);
-        const uint32_t pct     = (clamped * 100U) / gMaxLevel;
-        const uint32_t pwm     = (pct * 0xFFFFU) / 100U;
-        const bool ok          = gFnSetPwm(gEmbeddedLink, pwm, 0U);
-        const uint32_t n       = __atomic_fetch_add(&gBkltSetCount, 1U, __ATOMIC_RELAXED);
-        if (n < 8U || !ok) {
-            DBGLOG("TurboAPU", "Backlight: bklt#%u level=%u max=%u pct=%u pwm=0x%X ok=%d", n, gCurLevel,
-                   gMaxLevel, pct, pwm, ok ? 1 : 0);
-        }
-        return ok ? kIOReturnSuccess : kIOReturnDeviceError;
-    }
-    return kIOReturnDeviceError;
+    return applyBacklightLevel(gCurLevel, gMaxLevel, n < 4U);
 }
 
 IOReturn wrapGetAttributeForConnection(IOService* fb, IOIndex connectIndex, IOSelect attr, uintptr_t* value) {
@@ -374,12 +444,84 @@ void Backlight::init() {
     }
 }
 
+namespace {
+
+IOPMPowerState kPmPowerStates[2] = {
+    {kIOPMPowerStateVersion1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {kIOPMPowerStateVersion1, kIOPMDeviceUsable | kIOPMPowerOn, kIOPMPowerOn, kIOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0},
+};
+
+class TurboAPUBacklightPM : public IOService {
+    OSDeclareDefaultStructors(TurboAPUBacklightPM)
+public:
+    IOReturn setPowerState(unsigned long powerStateOrdinal, IOService* whatDevice) override;
+};
+
+OSDefineMetaClassAndStructors(TurboAPUBacklightPM, IOService)
+
+IOReturn TurboAPUBacklightPM::setPowerState(unsigned long powerStateOrdinal, IOService* whatDevice) {
+    (void)whatDevice;
+    if (powerStateOrdinal == 0) {
+        gWasAsleep = true;
+        return kIOPMAckImplied;
+    }
+    if (gWasAsleep) {
+        gWasAsleep = false;
+        int noFullWake = 0;
+        if (!PE_parse_boot_argn("-tanofullwake", &noFullWake, sizeof(noFullWake))) {
+            if (auto* rootDomain = IOService::getPMRootDomain()) {
+                auto* clamshell = OSDynamicCast(OSBoolean, rootDomain->getProperty("AppleClamshellState"));
+                auto* wakeReason = OSDynamicCast(OSString, rootDomain->getProperty("Wake Reason"));
+                const bool lidClosed = (clamshell == kOSBooleanTrue);
+                const bool hasReason = (wakeReason != nullptr && wakeReason->getLength() > 0U);
+                if (!lidClosed && !hasReason) {
+                    rootDomain->requestUserActive(this, "TurboAPU open-lid wake");
+                    SYSLOG("TurboAPU", "Backlight: promoted open-lid wake to FullWake");
+                }
+            }
+        }
+        if (gCurLevel > 0U && gMaxLevel > 0U) {
+            gWakeRestoreStage = 0U;
+            scheduleWakeRestore(1500U);
+        }
+    }
+    return kIOPMAckImplied;
+}
+
+TurboAPUBacklightPM* gPmObserver = nullptr;
+
+void registerPmObserver() {
+    if (gPmObserver != nullptr) {
+        return;
+    }
+    auto* rootDomain = IOService::getPMRootDomain();
+    if (rootDomain == nullptr) {
+        return;
+    }
+    auto* pm = OSTypeAlloc(TurboAPUBacklightPM);
+    if (pm == nullptr || !pm->init()) {
+        OSSafeReleaseNULL(pm);
+        return;
+    }
+    pm->PMinit();
+    rootDomain->joinPMtree(pm);
+    if (pm->registerPowerDriver(pm, kPmPowerStates, 2) != kIOReturnSuccess) {
+        pm->PMstop();
+        pm->release();
+        return;
+    }
+    gPmObserver = pm;
+}
+
+} // namespace
+
 void Backlight::processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size,
                                    const HardwareProfile& profile) {
-    (void)profile;
     if (!gBacklightActive) {
         return;
     }
+    gIsDcn10 = (profile.dcn == DcnVersion::Dcn10);
+    registerPmObserver();
 
     static constexpr uint8_t kPwmPatPre144[] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55,
                                                 0x41, 0x54, 0x53, 0x50, 0x41, 0x89, 0xD6, 0x41, 0x89, 0xF4};
@@ -423,9 +565,43 @@ void Backlight::processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm_ad
                                 "__ZN35AMDRadeonX6000_AmdRadeonFramebuffer25getAttributeForConnectionEijPm",
                                 reinterpret_cast<mach_vm_address_t>(wrapGetAttributeForConnection), gOrgGetAttr, slide,
                                 size);
-    SYSLOG("TurboAPU", "Backlight: FB hooks pwm=%d nits=%d link=%d attr=%d/%d", gFnSetPwm != nullptr ? 1 : 0,
-           gFnSetNits != nullptr ? 1 : 0, gOrgLinkCreate != 0 ? 1 : 0, gOrgSetAttr != 0 ? 1 : 0,
-           gOrgGetAttr != 0 ? 1 : 0);
+
+    if (gIsDcn10) {
+        static constexpr uint8_t kPanelHwInitPre144[] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55,
+                                                         0x41, 0x54, 0x53, 0x50, 0x49, 0x89, 0xFD, 0x4C, 0x8D, 0x45,
+                                                         0xD4, 0x41, 0xC7, 0x00, 0x00, 0x00, 0x00, 0x00};
+        static constexpr uint8_t kPanelHwInit1404[]   = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x54,
+                                                         0x53, 0x48, 0x83, 0xEC, 0x10, 0x48, 0x89, 0xFB, 0x4C, 0x8D,
+                                                         0x45, 0xDC, 0x41, 0xC7, 0x00, 0x00, 0x00, 0x00, 0x00};
+        auto hwInitAddr = PatchUtils::solveSymbolOrPattern(patcher, id, "_dce_panel_cntl_hw_init", slide, size,
+                                                           kPanelHwInit1404, nullptr, sizeof(kPanelHwInit1404));
+        if (hwInitAddr == 0) {
+            hwInitAddr = PatchUtils::solveSymbolOrPattern(patcher, id, "_dce_panel_cntl_hw_init", slide, size,
+                                                          kPanelHwInitPre144, nullptr, sizeof(kPanelHwInitPre144));
+        }
+        if (hwInitAddr != 0) {
+            gOrgPanelHwInit = patcher.routeFunction(
+                hwInitAddr, reinterpret_cast<mach_vm_address_t>(wrapPanelCntlHwInit), true, true);
+            patcher.clearError();
+        }
+
+        static constexpr uint8_t kDceBlPat[] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55,
+                                                0x41, 0x54, 0x53, 0x50, 0x41, 0x89, 0xF0, 0x40, 0x89, 0xF0,
+                                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x48, 0x8B,
+                                                0x7F, 0x08, 0x40, 0x8B, 0x40, 0x28, 0x8B, 0x70, 0x10};
+        static constexpr uint8_t kDceBlMsk[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                                0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF0, 0xF0, 0xFF, 0xF0,
+                                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF,
+                                                0xFF, 0xFF, 0xF0, 0xFF, 0xF0, 0xFF, 0xFF, 0xFF, 0xFF};
+        gFnDceSetPwm = reinterpret_cast<DceSetBacklightFn>(PatchUtils::solveSymbolOrPattern(
+            patcher, id, "_dce_driver_set_backlight", slide, size, kDceBlPat, kDceBlMsk, sizeof(kDceBlPat)));
+    }
+
+    SYSLOG("TurboAPU", "Backlight: FB hooks pwm=%d nits=%d link=%d dce=%d/%d attr=%d/%d", gFnSetPwm != nullptr ? 1 : 0,
+           gFnSetNits != nullptr ? 1 : 0, gOrgLinkCreate != 0 ? 1 : 0, gOrgPanelHwInit != 0 ? 1 : 0,
+           gFnDceSetPwm != nullptr ? 1 : 0, gOrgSetAttr != 0 ? 1 : 0, gOrgGetAttr != 0 ? 1 : 0);
 }
 
 void Backlight::processAppleBacklight(KernelPatcher& patcher, KernelPatcher::KextInfo* kext, size_t id,
