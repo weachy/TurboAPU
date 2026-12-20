@@ -1,6 +1,6 @@
 # TurboAPU Roadmap
 
-## `v0.7.2` — Vega / GFX9 Baseline (Current)
+## `v0.7.3` — Vega / GFX9 Baseline (Current)
 - Full `AMDRadeonX6000Framebuffer` + `AMDRadeonX5000HWLibs` + `AMDRadeonX5000` bring-up across macOS 13–26 (`Darwin 22–25+`).
 - Multi-form-factor display support: internal eDP + backlight PWM curve generation, external DP/HDMI hotplug, clamshell mode, ProMotion / VRR, and dual-GPU arbitration.
 - DCN HDMI/DP audio (`AudioDcn`) with `AppleALC` coexistence guards.

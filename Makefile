@@ -29,6 +29,8 @@ test: gen-patches
 	./build/Tests/test_subsystems
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_display_patches.cpp TurboAPU/Subsystems/UserSpace/DisplayPatches.cpp -o build/Tests/test_display_patches
 	./build/Tests/test_display_patches
+	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_memory_fallback.cpp -o build/Tests/test_memory_fallback
+	./build/Tests/test_memory_fallback
 
 verify-kc:
 	python3 Tests/verify_kc_symbols.py

@@ -22,6 +22,7 @@
 #include <Subsystems/Media/VcnMediaController.hpp>
 #include <libkern/c++/OSMetaClass.h>
 #include <mach/i386/vm_param.h>
+#include <sys/sysctl.h>
 
 namespace TurboAPU::VegaGfx9 {
 
@@ -52,6 +53,8 @@ mach_vm_address_t gOrgGetHWChannel                = 0;
 mach_vm_address_t gOrgGfx9SetupCaps               = 0;
 mach_vm_address_t gOrgAdjustVRAMAddress           = 0;
 mach_vm_address_t gOrgAllocateLargeBlocks         = 0;
+mach_vm_address_t gOrgInitVRAMInfo                = 0;
+mach_vm_address_t gOrgFillGartParameters          = 0;
 mach_vm_address_t gOrgHwlConvertChipFamily        = 0;
 mach_vm_address_t gOrgObtainAccelChannelGroup     = 0;
 mach_vm_address_t gOrgRTHardwareDidStart          = 0;
@@ -377,6 +380,72 @@ uint64_t wrapAdjustVRAMAddress(void* self, uint64_t addr) {
 bool wrapAllocateLargeBlocks(void* self, void* elem, uint64_t size, uint64_t align, uint64_t minBlockSize,
                              uint32_t orig, uint32_t opType, bool onlyNonVisible) {
     return X5000Memory::allocateLargeBlocksFallback(self, elem, size, align, minBlockSize, orig, opType, onlyNonVisible);
+}
+
+bool wrapInitVRAMInfo(void* self) {
+    const bool ok = gOrgInitVRAMInfo != 0 ? reinterpret_cast<bool (*)(void*)>(gOrgInitVRAMInfo)(self) : false;
+    if (!ok || self == nullptr) {
+        return ok;
+    }
+    // Verified across macOS 13.6.7 / 14.8.9 / 15.8.1 / 26.7.1 AMDHWMemory::initVRAMInfo():
+    //   +0x50 = total dedicated VRAM bytes, +0x58 = CPU-visible VRAM bytes.
+    const auto base          = reinterpret_cast<uintptr_t>(self);
+    const uint64_t vramBytes = *reinterpret_cast<const uint64_t*>(base + 0x50U);
+    const uint64_t visBytes  = *reinterpret_cast<const uint64_t*>(base + 0x58U);
+    const bool lowUma        = X5000Memory::isLowUmaSize(vramBytes);
+    auto& st                 = X5000Memory::gVramFallback;
+    __atomic_store_n(&st.vramSizeBytes, vramBytes, __ATOMIC_RELAXED);
+    __atomic_store_n(&st.visibleVramBytes, visBytes, __ATOMIC_RELAXED);
+    __atomic_store_n(&st.lowUmaMode, lowUma, __ATOMIC_RELAXED);
+    SYSLOG("TurboAPU", "AccelX5000: initVRAMInfo vram=%lluMB visible=%lluMB lowUma=%d",
+           static_cast<unsigned long long>(vramBytes >> 20U), static_cast<unsigned long long>(visBytes >> 20U),
+           lowUma ? 1 : 0);
+    return ok;
+}
+
+void wrapFillGartParameters(void* self, void* gartParams) {
+    if (gOrgFillGartParameters != 0) {
+        reinterpret_cast<void (*)(void*, void*)>(gOrgFillGartParameters)(self, gartParams);
+    }
+    if (gartParams == nullptr) {
+        return;
+    }
+    auto* gartSizePtr       = reinterpret_cast<uint64_t*>(gartParams);
+    const uint64_t origGart = *gartSizePtr;
+    auto& st                = X5000Memory::gVramFallback;
+    __atomic_store_n(&st.gartOrigBytes, origGart, __ATOMIC_RELAXED);
+    __atomic_store_n(&st.gartAppliedBytes, origGart, __ATOMIC_RELAXED);
+
+    uint32_t debugGartMB = 0U;
+    if (PE_parse_boot_argn("GPUDebugGARTSize", &debugGartMB, sizeof(debugGartMB)) && debugGartMB != 0U) {
+        SYSLOG("TurboAPU", "AccelX5000: fillGartParameters honoring GPUDebugGARTSize=%uMB", debugGartMB);
+        return;
+    }
+
+    const uint64_t vramBytes = __atomic_load_n(&st.vramSizeBytes, __ATOMIC_RELAXED);
+    const bool lowUma        = __atomic_load_n(&st.lowUmaMode, __ATOMIC_RELAXED);
+    if (!lowUma) {
+        SYSLOG("TurboAPU", "AccelX5000: fillGartParameters orig=%lluMB (vramKnown=%d lowUma=0)",
+               static_cast<unsigned long long>(origGart >> 20U), vramBytes != 0U ? 1 : 0);
+        return;
+    }
+
+    uint64_t sysMem = 0U;
+    size_t len      = sizeof(sysMem);
+    if (sysctlbyname("hw.memsize", &sysMem, &len, nullptr, 0) != 0 || sysMem == 0U) {
+        SYSLOG("TurboAPU", "AccelX5000: fillGartParameters sysctl hw.memsize failed, keeping %lluMB",
+               static_cast<unsigned long long>(origGart >> 20U));
+        return;
+    }
+
+    const uint64_t newGart = X5000Memory::computeLowUmaGartSize(sysMem, origGart);
+    if (newGart > origGart) {
+        *gartSizePtr = newGart;
+        __atomic_store_n(&st.gartAppliedBytes, newGart, __ATOMIC_RELAXED);
+    }
+    SYSLOG("TurboAPU", "AccelX5000: fillGartParameters lowUma=1 sysMem=%lluMB gart=%lluMB->%lluMB",
+           static_cast<unsigned long long>(sysMem >> 20U), static_cast<unsigned long long>(origGart >> 20U),
+           static_cast<unsigned long long>(*gartSizePtr >> 20U));
 }
 
 uint32_t wrapReturnZero(void* self) {
@@ -784,6 +853,14 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
         SYSLOG("TurboAPU", "AccelX5000: allocateLargeBlocks degraded (alloc=%d nonContig=%d)",
                vram.fnAllocateMemory != nullptr ? 1 : 0, vram.fnAllocateNonContiguous != nullptr ? 1 : 0);
     }
+    const bool routedInitVram = PatchUtils::routeSymbolSafe(
+        patcher, id, "__ZN26AMDRadeonX5000_AMDHWMemory12initVRAMInfoEv",
+        reinterpret_cast<mach_vm_address_t>(wrapInitVRAMInfo), gOrgInitVRAMInfo, slide, size, false);
+    const bool routedFillGart = PatchUtils::routeSymbolSafe(
+        patcher, id, "__ZN37AMDRadeonX5000_AMDGraphicsAccelerator18fillGartParametersER16_GART_PARAMETERS",
+        reinterpret_cast<mach_vm_address_t>(wrapFillGartParameters), gOrgFillGartParameters, slide, size, false);
+    SYSLOG("TurboAPU", "AccelX5000: low-uma hooks initVRAMInfo=%d fillGartParameters=%d", routedInitVram ? 1 : 0,
+           routedFillGart ? 1 : 0);
 
     DcnDisplayX5000::install(patcher, id, slide, size, profile);
 
@@ -1062,15 +1139,26 @@ void AccelX5000::processHWServices(KernelPatcher& patcher, size_t id, mach_vm_ad
 
 void AccelX5000::publishDiagnostics(IORegistryEntry* target) {
     publishSubsystemDiagnostic(target, "turboapu-sub-accelx5000", gAccelStatus);
-    char vramBuf[128] {};
+    char vramBuf[160] {};
     const auto& vram = X5000Memory::gVramFallback;
-    snprintf(vramBuf, sizeof(vramBuf), "routed=%d,contig=%u,nonContig=%u,fullUma=%u,fine=%u,fail=%u",
-             gOrgAllocateLargeBlocks != 0 ? 1 : 0, __atomic_load_n(&vram.contigOk, __ATOMIC_RELAXED),
+    snprintf(vramBuf, sizeof(vramBuf),
+             "routed=%d,lowUma=%d,contig=%u,nonContig=%u,fullUma=%u,fine=%u,visDefer=%u,fail=%u",
+             gOrgAllocateLargeBlocks != 0 ? 1 : 0, __atomic_load_n(&vram.lowUmaMode, __ATOMIC_RELAXED) ? 1 : 0,
+             __atomic_load_n(&vram.contigOk, __ATOMIC_RELAXED),
              __atomic_load_n(&vram.nonContigOk, __ATOMIC_RELAXED),
              __atomic_load_n(&vram.fullUmaOk, __ATOMIC_RELAXED),
              __atomic_load_n(&vram.fineOk, __ATOMIC_RELAXED),
+             __atomic_load_n(&vram.visibleDefer, __ATOMIC_RELAXED),
              __atomic_load_n(&vram.fail, __ATOMIC_RELAXED));
     publishDiagnosticProperty(target, "turboapu-vram-fallback", vramBuf);
+    char lowUmaBuf[160] {};
+    snprintf(lowUmaBuf, sizeof(lowUmaBuf), "active=%d,vramMB=%llu,visMB=%llu,gartOrigMB=%llu,gartAppliedMB=%llu",
+             __atomic_load_n(&vram.lowUmaMode, __ATOMIC_RELAXED) ? 1 : 0,
+             static_cast<unsigned long long>(__atomic_load_n(&vram.vramSizeBytes, __ATOMIC_RELAXED) >> 20U),
+             static_cast<unsigned long long>(__atomic_load_n(&vram.visibleVramBytes, __ATOMIC_RELAXED) >> 20U),
+             static_cast<unsigned long long>(__atomic_load_n(&vram.gartOrigBytes, __ATOMIC_RELAXED) >> 20U),
+             static_cast<unsigned long long>(__atomic_load_n(&vram.gartAppliedBytes, __ATOMIC_RELAXED) >> 20U));
+    publishDiagnosticProperty(target, "turboapu-low-uma", lowUmaBuf);
     uint32_t smuResets   = 0U;
     uint32_t smuResetRes = 0xFFFFFFFFU;
     HwLibsPatcher::smuResetCounters(smuResets, smuResetRes);
