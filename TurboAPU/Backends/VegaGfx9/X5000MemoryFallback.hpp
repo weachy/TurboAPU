@@ -8,11 +8,11 @@
 
 #pragma once
 
-#include <mach/i386/vm_param.h>
 #include <stdint.h>
 
 namespace TurboAPU::VegaGfx9::X5000Memory {
 
+inline constexpr uint64_t kGpuPageSize          = 0x1000ULL;                   // 4 KiB GPU VM page
 inline constexpr uint64_t kLowUmaThresholdBytes = 1024ULL * 1024ULL * 1024ULL; // 1 GiB
 inline constexpr uint64_t kGartAlignBytes       = 256ULL * 1024ULL * 1024ULL;  // 256 MiB
 inline constexpr uint64_t kLowUmaGartMinBytes   = 1024ULL * 1024ULL * 1024ULL; // 1 GiB floor
@@ -77,7 +77,7 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
         return st.fnTotalFreeMemory == nullptr || st.fnTotalFreeMemory(self) >= bytes;
     };
 
-    const uint64_t alignedBytes = alignUpGran(size, PAGE_SIZE);
+    const uint64_t alignedBytes = alignUpGran(size, kGpuPageSize);
     if (!hasFree(alignedBytes)) {
         __atomic_fetch_add(&st.fail, 1U, __ATOMIC_RELAXED);
         return false;
@@ -104,7 +104,7 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
 
     // Pass 2: chunked non-contiguous allocation across non-visible (1) then full UMA (2).
     // On Low-UMA, fall back to visible (0) only after non-visible chunking fails.
-    const uint64_t minGran      = minBlockSize >= PAGE_SIZE ? minBlockSize : 0x10000ULL;
+    const uint64_t minGran      = minBlockSize >= kGpuPageSize ? minBlockSize : 0x10000ULL;
     const uint64_t chunkedBytes = size > minGran ? alignUpGran(size, minGran) : alignedBytes;
     if (chunkedBytes > minGran && hasFree(chunkedBytes)) {
         uint64_t maxPow2 = 1ULL;
@@ -160,7 +160,7 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
     // Pass 3: fine-grained 16 KB / 4 KB fallback under fragmentation.
     // Strictly honor onlyNonVisible so pool=2 is never used when forbidden.
     const uint64_t fineAlign     = align >= minGran ? align : minGran;
-    const uint64_t fineChunks[2] = {0x4000ULL, PAGE_SIZE};
+    const uint64_t fineChunks[2] = {0x4000ULL, kGpuPageSize};
     for (uint64_t chunk : fineChunks) {
         if (alignedBytes <= chunk || minBlockSize > chunk) {
             continue;
