@@ -28,6 +28,7 @@ struct VramFallbackState {
     uint64_t gartOrigBytes {0};
     uint64_t gartAppliedBytes {0};
     bool lowUmaMode {false};
+    bool deferVisible {true};
     uint32_t contigOk {0};
     uint32_t nonContigOk {0};
     uint32_t fullUmaOk {0};
@@ -83,7 +84,8 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
         return false;
     }
 
-    const bool lowUma = __atomic_load_n(&st.lowUmaMode, __ATOMIC_RELAXED);
+    const bool lowUma   = __atomic_load_n(&st.lowUmaMode, __ATOMIC_RELAXED);
+    const bool deferVis = lowUma && __atomic_load_n(&st.deferVisible, __ATOMIC_RELAXED);
 
     // Pass 1: contiguous allocation.
     // On Low-UMA (< 1 GiB), defer pool=0 (visible) so scanout/framebuffer stays unfragmented.
@@ -92,7 +94,7 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
         return true;
     }
     if (!onlyNonVisible) {
-        if (!lowUma) {
+        if (!deferVis) {
             if (st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
                 __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
                 return true;
@@ -127,7 +129,7 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
             }
         }
         if (!onlyNonVisible) {
-            if (lowUma && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
+            if (deferVis && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
                 __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
                 return true;
             }
@@ -147,7 +149,7 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
             }
         }
     } else if (!onlyNonVisible) {
-        if (lowUma && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
+        if (deferVis && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
             __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
             return true;
         }

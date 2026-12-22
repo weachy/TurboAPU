@@ -29,6 +29,7 @@ void Config::init() {
     gConfig.disableHevc   = hasBootArg("-tanohevc");
     gConfig.disableGlFix  = hasBootArg("-tanoglfix");
     gConfig.disablePspPayloadReplacement = hasBootArg("-tanopsp");
+    gConfig.disableLowUmaVisDefer = hasBootArg("-tanovisdefer");
     gConfig.useRealSmuRunning = !hasBootArg("-tasmustub");
     gConfig.forceOledAux  = hasBootArg("-taoled");
     gConfig.forceVda      = hasBootArg("-taforcevda");

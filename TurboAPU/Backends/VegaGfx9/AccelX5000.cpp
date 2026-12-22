@@ -55,6 +55,56 @@ mach_vm_address_t gOrgAdjustVRAMAddress           = 0;
 mach_vm_address_t gOrgAllocateLargeBlocks         = 0;
 mach_vm_address_t gOrgInitVRAMInfo                = 0;
 mach_vm_address_t gOrgFillGartParameters          = 0;
+IORegistryEntry* gDiagTarget                      = nullptr;
+uint32_t gVramDiagSeenMask                        = 0;
+uint32_t gAllocFallbackCalls                      = 0;
+
+void refreshVramFallbackProperty(IORegistryEntry* target) {
+    if (target == nullptr) {
+        return;
+    }
+    char vramBuf[160] {};
+    const auto& vram = X5000Memory::gVramFallback;
+    snprintf(vramBuf, sizeof(vramBuf),
+             "routed=%d,lowUma=%d,deferVis=%d,contig=%u,nonContig=%u,fullUma=%u,fine=%u,visDefer=%u,fail=%u",
+             gOrgAllocateLargeBlocks != 0 ? 1 : 0, __atomic_load_n(&vram.lowUmaMode, __ATOMIC_RELAXED) ? 1 : 0,
+             __atomic_load_n(&vram.deferVisible, __ATOMIC_RELAXED) ? 1 : 0,
+             __atomic_load_n(&vram.contigOk, __ATOMIC_RELAXED),
+             __atomic_load_n(&vram.nonContigOk, __ATOMIC_RELAXED),
+             __atomic_load_n(&vram.fullUmaOk, __ATOMIC_RELAXED),
+             __atomic_load_n(&vram.fineOk, __ATOMIC_RELAXED),
+             __atomic_load_n(&vram.visibleDefer, __ATOMIC_RELAXED),
+             __atomic_load_n(&vram.fail, __ATOMIC_RELAXED));
+    publishDiagnosticProperty(target, "turboapu-vram-fallback", vramBuf);
+}
+
+void refreshLowUmaProperty(IORegistryEntry* target) {
+    if (target == nullptr) {
+        return;
+    }
+    char lowUmaBuf[160] {};
+    const auto& vram = X5000Memory::gVramFallback;
+    snprintf(lowUmaBuf, sizeof(lowUmaBuf), "active=%d,vramMB=%llu,visMB=%llu,gartOrigMB=%llu,gartAppliedMB=%llu",
+             __atomic_load_n(&vram.lowUmaMode, __ATOMIC_RELAXED) ? 1 : 0,
+             static_cast<unsigned long long>(__atomic_load_n(&vram.vramSizeBytes, __ATOMIC_RELAXED) >> 20U),
+             static_cast<unsigned long long>(__atomic_load_n(&vram.visibleVramBytes, __ATOMIC_RELAXED) >> 20U),
+             static_cast<unsigned long long>(__atomic_load_n(&vram.gartOrigBytes, __ATOMIC_RELAXED) >> 20U),
+             static_cast<unsigned long long>(__atomic_load_n(&vram.gartAppliedBytes, __ATOMIC_RELAXED) >> 20U));
+    publishDiagnosticProperty(target, "turboapu-low-uma", lowUmaBuf);
+}
+
+uint64_t readVramBytesFromRegistry(IORegistryEntry* target) {
+    if (target == nullptr) {
+        return 0U;
+    }
+    if (auto* num = OSDynamicCast(OSNumber, target->getProperty("ATY,memsize"))) {
+        return num->unsigned64BitValue();
+    }
+    if (auto* num = OSDynamicCast(OSNumber, target->getProperty("VRAM,totalMB"))) {
+        return num->unsigned64BitValue() << 20U;
+    }
+    return 0U;
+}
 mach_vm_address_t gOrgHwlConvertChipFamily        = 0;
 mach_vm_address_t gOrgObtainAccelChannelGroup     = 0;
 mach_vm_address_t gOrgRTHardwareDidStart          = 0;
@@ -379,7 +429,25 @@ uint64_t wrapAdjustVRAMAddress(void* self, uint64_t addr) {
 
 bool wrapAllocateLargeBlocks(void* self, void* elem, uint64_t size, uint64_t align, uint64_t minBlockSize,
                              uint32_t orig, uint32_t opType, bool onlyNonVisible) {
-    return X5000Memory::allocateLargeBlocksFallback(self, elem, size, align, minBlockSize, orig, opType, onlyNonVisible);
+    const bool ok =
+        X5000Memory::allocateLargeBlocksFallback(self, elem, size, align, minBlockSize, orig, opType, onlyNonVisible);
+    IORegistryEntry* target = __atomic_load_n(&gDiagTarget, __ATOMIC_ACQUIRE);
+    if (target != nullptr) {
+        const auto& st = X5000Memory::gVramFallback;
+        uint32_t mask  = 0U;
+        if (__atomic_load_n(&st.contigOk, __ATOMIC_RELAXED) != 0U) mask |= 1U << 0U;
+        if (__atomic_load_n(&st.nonContigOk, __ATOMIC_RELAXED) != 0U) mask |= 1U << 1U;
+        if (__atomic_load_n(&st.fullUmaOk, __ATOMIC_RELAXED) != 0U) mask |= 1U << 2U;
+        if (__atomic_load_n(&st.fineOk, __ATOMIC_RELAXED) != 0U) mask |= 1U << 3U;
+        if (__atomic_load_n(&st.visibleDefer, __ATOMIC_RELAXED) != 0U) mask |= 1U << 4U;
+        if (__atomic_load_n(&st.fail, __ATOMIC_RELAXED) != 0U) mask |= 1U << 5U;
+        const uint32_t prev  = __atomic_fetch_or(&gVramDiagSeenMask, mask, __ATOMIC_RELAXED);
+        const uint32_t calls = __atomic_fetch_add(&gAllocFallbackCalls, 1U, __ATOMIC_RELAXED) + 1U;
+        if ((mask & ~prev) != 0U || (calls & 63U) == 0U) {
+            refreshVramFallbackProperty(target);
+        }
+    }
+    return ok;
 }
 
 bool wrapInitVRAMInfo(void* self) {
@@ -394,12 +462,16 @@ bool wrapInitVRAMInfo(void* self) {
     const uint64_t visBytes  = *reinterpret_cast<const uint64_t*>(base + 0x58U);
     const bool lowUma        = X5000Memory::isLowUmaSize(vramBytes);
     auto& st                 = X5000Memory::gVramFallback;
+    __atomic_store_n(&st.deferVisible, !Config::current().disableLowUmaVisDefer, __ATOMIC_RELAXED);
     __atomic_store_n(&st.vramSizeBytes, vramBytes, __ATOMIC_RELAXED);
     __atomic_store_n(&st.visibleVramBytes, visBytes, __ATOMIC_RELAXED);
     __atomic_store_n(&st.lowUmaMode, lowUma, __ATOMIC_RELAXED);
-    SYSLOG("TurboAPU", "AccelX5000: initVRAMInfo vram=%lluMB visible=%lluMB lowUma=%d",
+    IORegistryEntry* target = __atomic_load_n(&gDiagTarget, __ATOMIC_ACQUIRE);
+    refreshLowUmaProperty(target);
+    refreshVramFallbackProperty(target);
+    SYSLOG("TurboAPU", "AccelX5000: initVRAMInfo vram=%lluMB visible=%lluMB lowUma=%d deferVis=%d",
            static_cast<unsigned long long>(vramBytes >> 20U), static_cast<unsigned long long>(visBytes >> 20U),
-           lowUma ? 1 : 0);
+           lowUma ? 1 : 0, __atomic_load_n(&st.deferVisible, __ATOMIC_RELAXED) ? 1 : 0);
     return ok;
 }
 
@@ -413,26 +485,42 @@ void wrapFillGartParameters(void* self, void* gartParams) {
     auto* gartSizePtr       = reinterpret_cast<uint64_t*>(gartParams);
     const uint64_t origGart = *gartSizePtr;
     auto& st                = X5000Memory::gVramFallback;
+    __atomic_store_n(&st.deferVisible, !Config::current().disableLowUmaVisDefer, __ATOMIC_RELAXED);
     __atomic_store_n(&st.gartOrigBytes, origGart, __ATOMIC_RELAXED);
     __atomic_store_n(&st.gartAppliedBytes, origGart, __ATOMIC_RELAXED);
 
-    uint32_t debugGartMB = 0U;
+    IORegistryEntry* target = __atomic_load_n(&gDiagTarget, __ATOMIC_ACQUIRE);
+    uint32_t debugGartMB    = 0U;
     if (PE_parse_boot_argn("GPUDebugGARTSize", &debugGartMB, sizeof(debugGartMB)) && debugGartMB != 0U) {
+        refreshLowUmaProperty(target);
         SYSLOG("TurboAPU", "AccelX5000: fillGartParameters honoring GPUDebugGARTSize=%uMB", debugGartMB);
         return;
     }
 
-    const uint64_t vramBytes = __atomic_load_n(&st.vramSizeBytes, __ATOMIC_RELAXED);
-    const bool lowUma        = __atomic_load_n(&st.lowUmaMode, __ATOMIC_RELAXED);
+    uint64_t vramBytes = __atomic_load_n(&st.vramSizeBytes, __ATOMIC_RELAXED);
+    bool lowUma        = __atomic_load_n(&st.lowUmaMode, __ATOMIC_RELAXED);
+    // Note: createHWInterface() calls fillGartParameters() before HW::init() -> initVRAMInfo().
+    // Fall back to already-published registry VRAM size when available; otherwise defer cleanly.
+    if (vramBytes == 0U) {
+        const uint64_t regVram = readVramBytesFromRegistry(target);
+        if (regVram != 0U) {
+            vramBytes = regVram;
+            lowUma    = X5000Memory::isLowUmaSize(regVram);
+            __atomic_store_n(&st.vramSizeBytes, regVram, __ATOMIC_RELAXED);
+            __atomic_store_n(&st.lowUmaMode, lowUma, __ATOMIC_RELAXED);
+        }
+    }
     if (!lowUma) {
-        SYSLOG("TurboAPU", "AccelX5000: fillGartParameters orig=%lluMB (vramKnown=%d lowUma=0)",
-               static_cast<unsigned long long>(origGart >> 20U), vramBytes != 0U ? 1 : 0);
+        refreshLowUmaProperty(target);
+        SYSLOG("TurboAPU", "AccelX5000: fillGartParameters orig=%lluMB (vramKnown=%d lowUma=0 deferred=%d)",
+               static_cast<unsigned long long>(origGart >> 20U), vramBytes != 0U ? 1 : 0, vramBytes == 0U ? 1 : 0);
         return;
     }
 
     uint64_t sysMem = 0U;
     size_t len      = sizeof(sysMem);
     if (sysctlbyname("hw.memsize", &sysMem, &len, nullptr, 0) != 0 || sysMem == 0U) {
+        refreshLowUmaProperty(target);
         SYSLOG("TurboAPU", "AccelX5000: fillGartParameters sysctl hw.memsize failed, keeping %lluMB",
                static_cast<unsigned long long>(origGart >> 20U));
         return;
@@ -443,6 +531,7 @@ void wrapFillGartParameters(void* self, void* gartParams) {
         *gartSizePtr = newGart;
         __atomic_store_n(&st.gartAppliedBytes, newGart, __ATOMIC_RELAXED);
     }
+    refreshLowUmaProperty(target);
     SYSLOG("TurboAPU", "AccelX5000: fillGartParameters lowUma=1 sysMem=%lluMB gart=%lluMB->%lluMB",
            static_cast<unsigned long long>(sysMem >> 20U), static_cast<unsigned long long>(origGart >> 20U),
            static_cast<unsigned long long>(*gartSizePtr >> 20U));
@@ -1138,27 +1227,10 @@ void AccelX5000::processHWServices(KernelPatcher& patcher, size_t id, mach_vm_ad
 }
 
 void AccelX5000::publishDiagnostics(IORegistryEntry* target) {
+    __atomic_store_n(&gDiagTarget, target, __ATOMIC_RELEASE);
     publishSubsystemDiagnostic(target, "turboapu-sub-accelx5000", gAccelStatus);
-    char vramBuf[160] {};
-    const auto& vram = X5000Memory::gVramFallback;
-    snprintf(vramBuf, sizeof(vramBuf),
-             "routed=%d,lowUma=%d,contig=%u,nonContig=%u,fullUma=%u,fine=%u,visDefer=%u,fail=%u",
-             gOrgAllocateLargeBlocks != 0 ? 1 : 0, __atomic_load_n(&vram.lowUmaMode, __ATOMIC_RELAXED) ? 1 : 0,
-             __atomic_load_n(&vram.contigOk, __ATOMIC_RELAXED),
-             __atomic_load_n(&vram.nonContigOk, __ATOMIC_RELAXED),
-             __atomic_load_n(&vram.fullUmaOk, __ATOMIC_RELAXED),
-             __atomic_load_n(&vram.fineOk, __ATOMIC_RELAXED),
-             __atomic_load_n(&vram.visibleDefer, __ATOMIC_RELAXED),
-             __atomic_load_n(&vram.fail, __ATOMIC_RELAXED));
-    publishDiagnosticProperty(target, "turboapu-vram-fallback", vramBuf);
-    char lowUmaBuf[160] {};
-    snprintf(lowUmaBuf, sizeof(lowUmaBuf), "active=%d,vramMB=%llu,visMB=%llu,gartOrigMB=%llu,gartAppliedMB=%llu",
-             __atomic_load_n(&vram.lowUmaMode, __ATOMIC_RELAXED) ? 1 : 0,
-             static_cast<unsigned long long>(__atomic_load_n(&vram.vramSizeBytes, __ATOMIC_RELAXED) >> 20U),
-             static_cast<unsigned long long>(__atomic_load_n(&vram.visibleVramBytes, __ATOMIC_RELAXED) >> 20U),
-             static_cast<unsigned long long>(__atomic_load_n(&vram.gartOrigBytes, __ATOMIC_RELAXED) >> 20U),
-             static_cast<unsigned long long>(__atomic_load_n(&vram.gartAppliedBytes, __ATOMIC_RELAXED) >> 20U));
-    publishDiagnosticProperty(target, "turboapu-low-uma", lowUmaBuf);
+    refreshVramFallbackProperty(target);
+    refreshLowUmaProperty(target);
     uint32_t smuResets   = 0U;
     uint32_t smuResetRes = 0xFFFFFFFFU;
     HwLibsPatcher::smuResetCounters(smuResets, smuResetRes);

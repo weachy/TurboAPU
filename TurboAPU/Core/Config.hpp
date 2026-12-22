@@ -53,6 +53,7 @@ struct Config {
     bool disableHevc {false};   // -tanohevc
     bool disableGlFix {false};  // -tanoglfix
     bool disablePspPayloadReplacement {false}; // -tanopsp
+    bool disableLowUmaVisDefer {false};       // -tanovisdefer: keep pool=0 in Pass 1 on low-UMA APUs (A/B test)
     bool useRealSmuRunning {true}; // -tasmustub restores the legacy forced-true probe
     bool forceOledAux {false};  // -taoled
     bool forceVda {false};      // -taforcevda

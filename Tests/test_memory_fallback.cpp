@@ -138,6 +138,24 @@ void testNormalUmaKeepsContiguousOrder() {
     assert(gCalls[1].pool == 0U && !gCalls[1].isNonContig);
 }
 
+void testLowUmaWithDeferDisabledUsesVisibleInPass1() {
+    using namespace TurboAPU::VegaGfx9::X5000Memory;
+    resetState(true, 64ULL * 1024ULL * 1024ULL);
+    gVramFallback.deferVisible = false;
+    gSucceedOnNonContig        = false;
+    gSucceedOnPool             = 0U;
+    int dummySelf = 1, dummyElem = 2;
+
+    const bool ok =
+        allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x10000, 1, 1, false);
+    assert(ok);
+    assert(gVramFallback.visibleDefer == 0U);
+    assert(gVramFallback.contigOk == 1U);
+    assert(gCalls.size() == 2);
+    assert(gCalls[0].pool == 1U && !gCalls[0].isNonContig);
+    assert(gCalls[1].pool == 0U && !gCalls[1].isNonContig);
+}
+
 } // namespace
 
 int main() {
@@ -146,6 +164,7 @@ int main() {
     testLowUmaDefersVisiblePool();
     testLowUmaFallsBackToVisibleAfterNonVisibleChunkFails();
     testNormalUmaKeepsContiguousOrder();
+    testLowUmaWithDeferDisabledUsesVisibleInPass1();
     std::printf("test_memory_fallback: PASS\n");
     return 0;
 }
