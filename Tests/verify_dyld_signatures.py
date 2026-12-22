@@ -53,8 +53,34 @@ def find_masked(buf: bytes, pat: bytes, mask: bytes):
     return hits
 
 
+def load_slice_meta(dyld_dir: pathlib.Path):
+    meta_path = dyld_dir / "meta.json"
+    if not meta_path.exists():
+        return None
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("format") != "turboapu-dyld-slice":
+        return None
+    return meta
+
+
+def slice_entry(dyld_dir: pathlib.Path, image_substr: str):
+    meta = load_slice_meta(dyld_dir)
+    if meta is None:
+        return None
+    for entry in meta.get("images", {}).values():
+        if image_substr in entry.get("image", ""):
+            return entry
+    return None
+
+
 def image_text_span(dyld_dir: pathlib.Path, image_substr: str):
-    lines = (dyld_dir / "dyld_shared_cache_x86_64h.map").read_text(errors="ignore").splitlines()
+    entry = slice_entry(dyld_dir, image_substr)
+    if entry is not None:
+        return int(entry["text_va"]), int(entry["text_end"])
+    map_path = dyld_dir / "dyld_shared_cache_x86_64h.map"
+    if not map_path.exists():
+        return None
+    lines = map_path.read_text(errors="ignore").splitlines()
     for i, line in enumerate(lines):
         if image_substr in line and not line.startswith("\t"):
             for j in range(i + 1, min(i + 6, len(lines))):
@@ -66,6 +92,17 @@ def image_text_span(dyld_dir: pathlib.Path, image_substr: str):
 
 
 def cache_file_holding(dyld_dir: pathlib.Path, va: int):
+    meta = load_slice_meta(dyld_dir)
+    if meta is not None:
+        for entry in meta.get("images", {}).values():
+            if int(entry["text_va"]) <= va < int(entry["text_end"]):
+                return (
+                    pathlib.Path(entry["cache_file"]),
+                    int(entry["seg_addr"]),
+                    int(entry["seg_file_off"]),
+                    int(entry["size"]),
+                )
+        return None
     for cf in [dyld_dir / "dyld_shared_cache_x86_64h"] + sorted(dyld_dir.glob("dyld_shared_cache_x86_64h.[0-9][0-9]")):
         with cf.open("rb") as f:
             hdr = f.read(64)
@@ -79,6 +116,10 @@ def cache_file_holding(dyld_dir: pathlib.Path, va: int):
 
 
 def read_image_text(dyld_dir: pathlib.Path, image_substr: str):
+    entry = slice_entry(dyld_dir, image_substr)
+    if entry is not None:
+        slice_path = dyld_dir / entry["slice_file"]
+        return slice_path.read_bytes() if slice_path.exists() else None
     span = image_text_span(dyld_dir, image_substr)
     if span is None:
         return None
