@@ -12,6 +12,7 @@
 - Expand live-machine test coverage across Raven / Picasso (`DCN 1.0` / `VCN 1.0`), Renoir / Lucienne, Cezanne, and Barcelo-R APUs.
 - Add unit tests for dynamic `Specs/*.json` parameter injection and automate tagged Release packaging with SHA-256 checksums.
 - *(Deferred / Low Priority)* VP9 hardware decode via `VADriver2` codec-slot repurposing (low ROI vs. CPU decode and potential conflict with RDNA 2 AV1 decode).
+- *(Community PR Welcome)* Full unified memory backing for `< 1 GiB` UMA APUs (routing non-scanout allocations to pageable system memory); until then, users on `512 MiB` UMA systems are advised to raise UMA to `>= 1 GiB` in BIOS where supported.
 
 ## `v0.8.0` — RDNA 2 / GFX10.3 APU Support (Planned)
 - Add `Specs/user_patches_gfx103.json` reusing `UserPatchEngine` and `DisplayPatches::resetFromSpecs`.

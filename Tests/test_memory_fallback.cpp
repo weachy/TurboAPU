@@ -40,13 +40,12 @@ bool fakeAllocNonContig(void*, void*, uint64_t size, uint64_t, uint32_t pool, bo
     return gSucceedOnNonContig && pool == gSucceedOnPool && (gSucceedOnChunk == 0 || chunk == gSucceedOnChunk);
 }
 
-void resetState(bool lowUma, uint64_t freeBytes) {
-    auto& st                  = TurboAPU::VegaGfx9::X5000Memory::gVramFallback;
-    st                        = {};
-    st.fnTotalFreeMemory      = fakeTotalFree;
-    st.fnAllocateMemory       = fakeAllocMemory;
+void resetState(uint64_t freeBytes) {
+    auto& st                   = TurboAPU::VegaGfx9::X5000Memory::gVramFallback;
+    st                         = {};
+    st.fnTotalFreeMemory       = fakeTotalFree;
+    st.fnAllocateMemory        = fakeAllocMemory;
     st.fnAllocateNonContiguous = fakeAllocNonContig;
-    st.lowUmaMode             = lowUma;
     gCalls.clear();
     gFakeFree           = freeBytes;
     gSucceedOnPool      = 99;
@@ -54,29 +53,9 @@ void resetState(bool lowUma, uint64_t freeBytes) {
     gSucceedOnChunk     = 0;
 }
 
-void testThresholdsAndGartSizing() {
-    using namespace TurboAPU::VegaGfx9::X5000Memory;
-    constexpr uint64_t MiB = 1024ULL * 1024ULL;
-    constexpr uint64_t GiB = 1024ULL * MiB;
-
-    assert(!isLowUmaSize(0));
-    assert(isLowUmaSize(512 * MiB));
-    assert(isLowUmaSize(768 * MiB));
-    assert(!isLowUmaSize(1 * GiB));
-    assert(!isLowUmaSize(2 * GiB));
-    assert(!isLowUmaSize(4 * GiB));
-
-    assert(computeLowUmaGartSize(0, 1 * GiB) == 1 * GiB);
-    assert(computeLowUmaGartSize(4 * GiB, 512 * MiB) == 1 * GiB);
-    assert(computeLowUmaGartSize(8 * GiB, 1 * GiB) == 2 * GiB);
-    assert(computeLowUmaGartSize(16 * GiB, 1 * GiB) == 4 * GiB);
-    assert(computeLowUmaGartSize(32 * GiB, 1 * GiB) == 4 * GiB);
-    assert(computeLowUmaGartSize(16 * GiB, 6 * GiB) == 6 * GiB);
-}
-
 void testOnlyNonVisibleStrictlyHonored() {
     using namespace TurboAPU::VegaGfx9::X5000Memory;
-    resetState(true, 64ULL * 1024ULL * 1024ULL);
+    resetState(64ULL * 1024ULL * 1024ULL);
     int dummySelf = 1, dummyElem = 2;
 
     const bool ok = allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x1000, 1, 1, true);
@@ -88,9 +67,25 @@ void testOnlyNonVisibleStrictlyHonored() {
     assert(gVramFallback.fail == 1U);
 }
 
-void testLowUmaDefersVisiblePool() {
+void testContiguousPoolOrder() {
     using namespace TurboAPU::VegaGfx9::X5000Memory;
-    resetState(true, 64ULL * 1024ULL * 1024ULL);
+    resetState(64ULL * 1024ULL * 1024ULL);
+    gSucceedOnNonContig = false;
+    gSucceedOnPool      = 0U;
+    int dummySelf = 1, dummyElem = 2;
+
+    const bool ok =
+        allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x10000, 1, 1, false);
+    assert(ok);
+    assert(gVramFallback.contigOk == 1U);
+    assert(gCalls.size() == 2);
+    assert(gCalls[0].pool == 1U && !gCalls[0].isNonContig);
+    assert(gCalls[1].pool == 0U && !gCalls[1].isNonContig);
+}
+
+void testNonContigFallback() {
+    using namespace TurboAPU::VegaGfx9::X5000Memory;
+    resetState(64ULL * 1024ULL * 1024ULL);
     gSucceedOnNonContig = true;
     gSucceedOnPool      = 1U;
     int dummySelf = 1, dummyElem = 2;
@@ -98,73 +93,30 @@ void testLowUmaDefersVisiblePool() {
     const bool ok =
         allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x10000, 1, 1, false);
     assert(ok);
-    assert(gVramFallback.visibleDefer == 1U);
     assert(gVramFallback.nonContigOk == 1U);
-    for (const auto& c : gCalls) {
-        assert(c.pool != 0U);
-    }
-}
-
-void testLowUmaFallsBackToVisibleAfterNonVisibleChunkFails() {
-    using namespace TurboAPU::VegaGfx9::X5000Memory;
-    resetState(true, 64ULL * 1024ULL * 1024ULL);
-    gSucceedOnNonContig = false;
-    gSucceedOnPool      = 0U;
-    int dummySelf = 1, dummyElem = 2;
-
-    const bool ok =
-        allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x10000, 1, 1, false);
-    assert(ok);
-    assert(gVramFallback.visibleDefer == 1U);
-    assert(gVramFallback.contigOk == 1U);
     assert(gCalls.size() >= 3);
-    assert(gCalls.back().pool == 0U && !gCalls.back().isNonContig);
+    assert(gCalls.back().isNonContig && gCalls.back().pool == 1U);
 }
 
-void testNormalUmaKeepsContiguousOrder() {
+void testInsufficientFreeShortCircuits() {
     using namespace TurboAPU::VegaGfx9::X5000Memory;
-    resetState(false, 64ULL * 1024ULL * 1024ULL);
-    gSucceedOnNonContig = false;
-    gSucceedOnPool      = 0U;
+    resetState(4096ULL);
     int dummySelf = 1, dummyElem = 2;
 
     const bool ok =
         allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x10000, 1, 1, false);
-    assert(ok);
-    assert(gVramFallback.visibleDefer == 0U);
-    assert(gVramFallback.contigOk == 1U);
-    assert(gCalls.size() == 2);
-    assert(gCalls[0].pool == 1U && !gCalls[0].isNonContig);
-    assert(gCalls[1].pool == 0U && !gCalls[1].isNonContig);
-}
-
-void testLowUmaWithDeferDisabledUsesVisibleInPass1() {
-    using namespace TurboAPU::VegaGfx9::X5000Memory;
-    resetState(true, 64ULL * 1024ULL * 1024ULL);
-    gVramFallback.deferVisible = false;
-    gSucceedOnNonContig        = false;
-    gSucceedOnPool             = 0U;
-    int dummySelf = 1, dummyElem = 2;
-
-    const bool ok =
-        allocateLargeBlocksFallback(&dummySelf, &dummyElem, 1024ULL * 1024ULL, 0x1000, 0x10000, 1, 1, false);
-    assert(ok);
-    assert(gVramFallback.visibleDefer == 0U);
-    assert(gVramFallback.contigOk == 1U);
-    assert(gCalls.size() == 2);
-    assert(gCalls[0].pool == 1U && !gCalls[0].isNonContig);
-    assert(gCalls[1].pool == 0U && !gCalls[1].isNonContig);
+    assert(!ok);
+    assert(gCalls.empty());
+    assert(gVramFallback.fail == 1U);
 }
 
 } // namespace
 
 int main() {
-    testThresholdsAndGartSizing();
     testOnlyNonVisibleStrictlyHonored();
-    testLowUmaDefersVisiblePool();
-    testLowUmaFallsBackToVisibleAfterNonVisibleChunkFails();
-    testNormalUmaKeepsContiguousOrder();
-    testLowUmaWithDeferDisabledUsesVisibleInPass1();
+    testContiguousPoolOrder();
+    testNonContigFallback();
+    testInsufficientFreeShortCircuits();
     std::printf("test_memory_fallback: PASS\n");
     return 0;
 }

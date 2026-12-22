@@ -12,28 +12,17 @@
 
 namespace TurboAPU::VegaGfx9::X5000Memory {
 
-inline constexpr uint64_t kGpuPageSize          = 0x1000ULL;                   // 4 KiB GPU VM page
-inline constexpr uint64_t kLowUmaThresholdBytes = 1024ULL * 1024ULL * 1024ULL; // 1 GiB
-inline constexpr uint64_t kGartAlignBytes       = 256ULL * 1024ULL * 1024ULL;  // 256 MiB
-inline constexpr uint64_t kLowUmaGartMinBytes   = 1024ULL * 1024ULL * 1024ULL; // 1 GiB floor
-inline constexpr uint64_t kLowUmaGartMaxBytes   = 4096ULL * 1024ULL * 1024ULL; // 4 GiB conservative cap
+inline constexpr uint64_t kGpuPageSize = 0x1000ULL; // 4 KiB GPU VM page
 
 struct VramFallbackState {
     uint64_t (*fnTotalFreeMemory)(void*) {nullptr};
     bool (*fnAllocateMemory)(void*, void*, uint64_t, uint64_t, uint32_t, bool, uint32_t, uint32_t) {nullptr};
     bool (*fnAllocateNonContiguous)(void*, void*, uint64_t, uint64_t, uint32_t, bool, bool, uint64_t, uint32_t,
                                     uint32_t) {nullptr};
-    uint64_t vramSizeBytes {0};
-    uint64_t visibleVramBytes {0};
-    uint64_t gartOrigBytes {0};
-    uint64_t gartAppliedBytes {0};
-    bool lowUmaMode {false};
-    bool deferVisible {true};
     uint32_t contigOk {0};
     uint32_t nonContigOk {0};
     uint32_t fullUmaOk {0};
     uint32_t fineOk {0};
-    uint32_t visibleDefer {0};
     uint32_t fail {0};
 };
 
@@ -41,29 +30,6 @@ inline VramFallbackState gVramFallback {};
 
 inline uint64_t alignUpGran(uint64_t val, uint64_t gran) {
     return (val + gran - 1U) & ~(gran - 1U);
-}
-
-inline uint64_t alignDownGran(uint64_t val, uint64_t gran) {
-    return val & ~(gran - 1U);
-}
-
-inline bool isLowUmaSize(uint64_t vramSizeBytes) {
-    return vramSizeBytes != 0U && vramSizeBytes < kLowUmaThresholdBytes;
-}
-
-inline uint64_t computeLowUmaGartSize(uint64_t sysMemBytes, uint64_t origGartBytes) {
-    if (sysMemBytes == 0U) {
-        return origGartBytes;
-    }
-    // Target 25% of system memory aligned to 256 MiB, clamped to [1 GiB, 4 GiB].
-    uint64_t target = alignDownGran(sysMemBytes / 4U, kGartAlignBytes);
-    if (target < kLowUmaGartMinBytes) {
-        target = kLowUmaGartMinBytes;
-    }
-    if (target > kLowUmaGartMaxBytes) {
-        target = kLowUmaGartMaxBytes;
-    }
-    return target > origGartBytes ? target : origGartBytes;
 }
 
 inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, uint64_t align, uint64_t minBlockSize,
@@ -84,28 +50,17 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
         return false;
     }
 
-    const bool lowUma   = __atomic_load_n(&st.lowUmaMode, __ATOMIC_RELAXED);
-    const bool deferVis = lowUma && __atomic_load_n(&st.deferVisible, __ATOMIC_RELAXED);
-
-    // Pass 1: contiguous allocation.
-    // On Low-UMA (< 1 GiB), defer pool=0 (visible) so scanout/framebuffer stays unfragmented.
+    // Pass 1: contiguous allocation across non-visible (1) then visible (0).
     if (st.fnAllocateMemory(self, elem, size, align, 1U, false, orig, opType)) {
         __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
         return true;
     }
-    if (!onlyNonVisible) {
-        if (!deferVis) {
-            if (st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
-                __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
-                return true;
-            }
-        } else {
-            __atomic_fetch_add(&st.visibleDefer, 1U, __ATOMIC_RELAXED);
-        }
+    if (!onlyNonVisible && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
+        __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
+        return true;
     }
 
     // Pass 2: chunked non-contiguous allocation across non-visible (1) then full UMA (2).
-    // On Low-UMA, fall back to visible (0) only after non-visible chunking fails.
     const uint64_t minGran      = minBlockSize >= kGpuPageSize ? minBlockSize : 0x10000ULL;
     const uint64_t chunkedBytes = size > minGran ? alignUpGran(size, minGran) : alignedBytes;
     if (chunkedBytes > minGran && hasFree(chunkedBytes)) {
@@ -129,10 +84,6 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
             }
         }
         if (!onlyNonVisible) {
-            if (deferVis && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
-                __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
-                return true;
-            }
             if (st.fnAllocateMemory(self, elem, size, align, 2U, false, orig, opType)) {
                 __atomic_fetch_add(&st.fullUmaOk, 1U, __ATOMIC_RELAXED);
                 return true;
@@ -148,15 +99,9 @@ inline bool allocateLargeBlocksFallback(void* self, void* elem, uint64_t size, u
                 }
             }
         }
-    } else if (!onlyNonVisible) {
-        if (deferVis && st.fnAllocateMemory(self, elem, size, align, 0U, false, orig, opType)) {
-            __atomic_fetch_add(&st.contigOk, 1U, __ATOMIC_RELAXED);
-            return true;
-        }
-        if (st.fnAllocateMemory(self, elem, size, align, 2U, false, orig, opType)) {
-            __atomic_fetch_add(&st.fullUmaOk, 1U, __ATOMIC_RELAXED);
-            return true;
-        }
+    } else if (!onlyNonVisible && st.fnAllocateMemory(self, elem, size, align, 2U, false, orig, opType)) {
+        __atomic_fetch_add(&st.fullUmaOk, 1U, __ATOMIC_RELAXED);
+        return true;
     }
 
     // Pass 3: fine-grained 16 KB / 4 KB fallback under fragmentation.
