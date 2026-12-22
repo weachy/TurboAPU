@@ -1,11 +1,11 @@
 # TurboAPU
 
-[![Release](https://img.shields.io/github/v/release/weachy/TurboAPU?include_prereleases&color=007ec6)](https://github.com/weachy/TurboAPU/releases) [![Downloads](https://img.shields.io/github/downloads/weachy/TurboAPU/total?color=brightgreen)](https://github.com/weachy/TurboAPU/releases/latest)
+[![Release](https://img.shields.io/github/v/release/weachy/TurboAPU?include_prereleases&color=007ec6)](https://github.com/weachy/TurboAPU/releases) [![Downloads](https://img.shields.io/github/downloads/weachy/TurboAPU/total?color=brightgreen)](https://github.com/weachy/TurboAPU/releases/latest) [![CI](https://github.com/weachy/TurboAPU/actions/workflows/ci.yml/badge.svg)](https://github.com/weachy/TurboAPU/actions/workflows/ci.yml)
 
 **TurboAPU** is a BSD-3-Clause licensed Lilu kernel extension bridging Apple's native `AMDRadeonX5000` / `AMDRadeonX6000` graphics stack to AMD Vega (GFX9) APUs—with an extensible backend architecture designed for future RDNA 2 (GFX10.3) APUs—on **macOS 13 (Ventura) through macOS 26 (Tahoe)**.
 
 > [!NOTE]
-> `TurboAPU` is in active development. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/VEGA_GFX9_BACKEND.md](docs/VEGA_GFX9_BACKEND.md), [docs/VCN2_MEDIA_BRIDGE.md](docs/VCN2_MEDIA_BRIDGE.md), [docs/TESTING_AND_DEBUGGING.md](docs/TESTING_AND_DEBUGGING.md), and [docs/PROVENANCE.md](docs/PROVENANCE.md).
+> `TurboAPU` is in active development. See [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for release notes, planned work, and contribution guidelines.
 
 ## Supported Platforms
 
@@ -15,20 +15,37 @@
   - **RDNA 2 APUs**: Architectural extension point reserved (`Backends/Rdna2Gfx103/`)
   - **Out of Scope**: RDNA 3+ APUs without native Apple driver counterparts
 
+## Installation
+
+1. Download the latest `Release` build (or `Debug` for troubleshooting) from [Releases](https://github.com/weachy/TurboAPU/releases).
+2. Add `TurboAPU.kext` to your OpenCore `EFI/OC/Kexts/` and `config.plist` (`Kernel -> Add`) in this load order:
+   1. `Lilu.kext` (`1.6.0` or newer)
+   2. `TurboAPU.kext`
+   3. `AppleALC.kext` (must load **after** `TurboAPU.kext`)
+
+## Known Limitations
+
+- **UMA Framebuffer Size (`< 1 GiB`)**: Full unified memory backing for `512 MiB` UMA systems is not yet implemented. Where BIOS allows, set UMA buffer size to `>= 1 GiB` (see [ROADMAP.md](ROADMAP.md)).
+- **VCN2 Hardware Encode (macOS 13 / 14)**: `H.264` / `HEVC` hardware encoding on Ventura and Sonoma is still under active refinement.
+- **VP9 Hardware Decode**: Out of scope for `TurboAPU` (not planned for this repository; may be explored as a separate standalone kext in the future).
+
 ## Boot Arguments
 
 | Flag | Description |
 | :--- | :--- |
 | `-taoff` | Disable all `TurboAPU` patches |
-| `-tadbg` | Enable verbose debug logging |
+| `-tadbg` | Enable verbose debug logging & IORegistry telemetry |
 | `-tabeta` | Enable loading on unsupported beta macOS versions |
 | `-taperf=0\|1\|2` | SMU12 minimum GFXCLK floor profile (`0`=Eco, `1`=Balanced default, `2`=Extreme) |
 | `-tanovda` | Disable all hardware video acceleration (VCN) |
 | `-tanohevc` | Restrict video acceleration to AVC/H.264 |
 | `-tanoglfix` | Disable user-space OpenGL/Metal/VDA patches |
 | `-taoled` | Force AUX nits backlight control for OLED panels |
+| `-taedpdelay` | Enable delayed eDP power-up sequencing |
 | `-taforcevda` | Force iGPU VDA when an external AMD GPU is present |
 | `-taforceigpu` | Force driving the AMD iGPU even when a compatible dGPU is active |
+
+For diagnostic/internal flags (`-tanopsp`, `-tasmustub`, `-tasuppressgpu`, `-tadump`) and log collection, see [docs/TESTING_AND_DEBUGGING.md](docs/TESTING_AND_DEBUGGING.md).
 
 ## Building
 
@@ -46,6 +63,16 @@
    make debug       # Build Debug TurboAPU.kext -> build/Debug/
    make release     # Build Release TurboAPU.kext -> build/Release/
    ```
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Core lifecycle, subsystem layout, and backend design
+- [docs/VEGA_GFX9_BACKEND.md](docs/VEGA_GFX9_BACKEND.md) — GFX9 / DCN / SMU / PSP backend details
+- [docs/VCN2_MEDIA_BRIDGE.md](docs/VCN2_MEDIA_BRIDGE.md) — `X5000 <-> X6000` VCN2 media bridge
+- [docs/INTEROP_NOTES.md](docs/INTEROP_NOTES.md) — Multi-GPU and kext interoperability notes
+- [docs/TESTING_AND_DEBUGGING.md](docs/TESTING_AND_DEBUGGING.md) — Boot-args, IORegistry diagnostics, and debugging
+- [docs/PROVENANCE.md](docs/PROVENANCE.md) — Apple symbol/offset and hardware specification provenance
+- [Tests/README.md](Tests/README.md) — Test suite overview and verification scripts
 
 ## License
 
