@@ -1,26 +1,41 @@
-# TurboAPU 测试套件说明
+# TurboAPU Test Suite
 
-本目录包含 `TurboAPU` 的宿主机离线单元测试与跨 macOS 13–26 内核集合（KC）静态符号验证工具，用于在缺乏全套实体硬件（如 Ryzen 2000–5000、未来 RDNA 2、无 eDP 台式机/迷你主机、AMD/NVIDIA 双显卡）的情况下，最大化覆盖逻辑验证。
+This directory contains host-side offline unit tests, patch codegen/compliance scripts, and cross-version macOS 13–26 binary verification tools. They maximize coverage across APU generations and topologies (Ryzen 2000–5000, Barcelo/-R, planned RDNA 2, headless desktop/mini-PC APUs, and AMD/NVIDIA dual-GPU setups) without requiring the full matrix of physical hardware.
 
-## 一键运行命令
-在仓库根目录执行：
+## Quick Commands
+
+Run from the repository root:
+
 ```bash
-make test       # 编译并运行全部 C++17 宿主机单元测试
-make verify-kc  # 扫描 macOS 13 / 14 / 15 / 26 SystemKernelExtensions.kc 符号
-make audit      # 运行仓库卫生与来源合规审计（SPDX、二进制、路径、来源文件检查）
+make test         # Compile and run all C++17 host unit tests (runs gen-patches first)
+make gen-patches  # Regenerate UserPatchesGfx9.generated.hpp from Specs/user_patches_gfx9.json
+make verify-kc    # Verify KernelCollection symbols across macOS 13 / 14 / 15 / 26
+make verify-dyld  # Verify user-space dyld_shared_cache & GLDriver signatures from Specs/*.json
+make audit        # Run gen-patches --check and repository hygiene/provenance audit
 ```
 
-## 测试文件清单
+To populate read-only local samples for `verify-kc` and `verify-dyld` (ignored by Git):
 
-| 文件 | 功能说明 | 覆盖场景 |
+```bash
+python3 Tests/collect_macos_samples.py --root /
+```
+
+## File Inventory
+
+| File | Purpose | Coverage |
 | :--- | :--- | :--- |
-| `test_hardware_profile.cpp` | APU 家族画像与双显卡识别测试 | 覆盖 Raven / Picasso / Raven2 / Renoir / Lucienne / Cezanne / Barcelo / 预留 RDNA 2 / Navi 10–23 独显 |
-| `test_pattern_match.cpp` | 通配特征码扫描引擎测试 | 精确匹配、`0x00` 通配掩码、空指针与越界保护 |
-| `test_vega_regs.cpp` | DCN 寄存器偏移与固件映射测试 | DCN 1.0 vs DCN 2.1 管线参数、`FirmwareStore` 官方 `linux-firmware` 映射 |
-| `test_backlight_vram.cpp` | 背光（含 OLED）与 ATOMBIOS VRAM 测试 | 外接屏屏蔽（`None`）、PWM、OLED AUX nits（含 `-taoled`）、VRAM 描述符 |
-| `test_topology_vrr_dualgpu.cpp` | 多形态拓扑、VRR 与双显卡矩阵模拟 | 台式机/迷你主机（FB0/FB1/FB2）、笔记本合盖（Clamshell）、唤醒重训、VRR 范围、AMD+AMD 与 AMD+NVIDIA（`nvidia-macos-driver`）让渡策略 |
-| `test_subsystems.cpp` | Phase 3 子系统逻辑测试 | `PagePatchCache`、VCN 1.0/2.2 编解码掩码与配额自愈、512 MB UMA 显存预算、DCN 1.0/2.1 音频配置 |
-| `verify_kc_symbols.py` | 跨版本 KC 静态验证脚本 | 验证 macOS 13.6.7 / 14.8.9 / 15.8.1 / 26.7.1 中 6 个目标 Kext 与 17 个核心 C++ 符号 |
-| `audit_compliance.py` | 仓库卫生与来源合规审计 | 检查全量 BSD-3-Clause SPDX 头、无二进制固件/系统样本入库、无本地 `/Users/` 路径、根目录 `LICENSE`、`Firmware/manifest.json` 与 `docs/PROVENANCE.md` |
+| `test_hardware_profile.cpp` | APU family profile & dual-GPU detection | Raven / Picasso / Raven2 / Renoir / Lucienne / Cezanne / Barcelo, planned RDNA 2, Navi 10–23 dGPU |
+| `test_pattern_match.cpp` | Masked byte-pattern scanner | Exact match, `0x00` wildcard mask, null-pointer & bounds guards |
+| `test_vega_regs.cpp` | DCN register offsets & firmware mapping | DCN 1.0 vs. DCN 2.1 pipeline parameters, `FirmwareStore` official `linux-firmware` mapping |
+| `test_backlight_vram.cpp` | Backlight (incl. OLED) & ATOMBIOS VRAM | External-display suppression (`None`), PWM, OLED AUX nits (`-taoled`), VRAM descriptors |
+| `test_topology_vrr_dualgpu.cpp` | Multi-form-factor topology, VRR & dual-GPU matrix | Desktop/mini-PC (`FB0`/`FB1`/`FB2`), clamshell mode, wake retrain, VRR ranges, AMD+AMD and AMD+NVIDIA yield policies |
+| `test_subsystems.cpp` | Phase 3 subsystem logic | `PagePatchCache`, VCN 1.0/2.2 codec masks & quota recovery, 512 MB UMA budget, DCN 1.0/2.1 audio |
+| `test_display_patches.cpp` | User-space Metal & GL display patches | macOS 13–26 Metal & OpenGL dual-source patching via `DisplayPatches` |
+| `test_memory_fallback.cpp` | Low-UMA (`< 1 GiB`) memory fallback & GART sizing | Threshold detection, `computeLowUmaGartSize` (25% RAM, 256 MiB aligned, `[1 GiB, 4 GiB]` clamp), strict `onlyNonVisible` enforcement, visible-pool deferral on low UMA, normal-UMA ordering |
+| `gen_patches.py` | Patch table generator & drift check | Compiles `Specs/user_patches_gfx9.json` into `UserPatchesGfx9.generated.hpp` (`--check` used in CI) |
+| `collect_macos_samples.py` | Local macOS sample collector | Links/copies read-only KC, `dyld_shared_cache`, and GLDriver samples into `./macos-samples/` |
+| `verify_kc_symbols.py` | Cross-version KernelCollection validator | Checks target kexts, C++ symbols, instruction patterns, and route prologue safety across macOS 13.6.7 / 14.3 / 14.8.9 / 15.8.1 / 26.7.1 |
+| `verify_dyld_signatures.py` | Cross-version user-space signature validator | Validates `Specs/user_patches_gfx9.json` against `dyld_shared_cache_x86_64h` and `AMDRadeonX5000GLDriver` |
+| `audit_compliance.py` | Repository hygiene & provenance audit | Verifies BSD-3-Clause SPDX headers, absence of binary firmware/system samples or local absolute paths, `LICENSE`, `Firmware/manifest.json`, and `docs/PROVENANCE.md` |
 
-> **说明**：涉及真实物理硬件寄存器时序、屏幕点亮画面、睡眠唤醒实机波形与音频硬件 DMA 的行为，仍需在真机（如 7730U 笔记本）上做最终回归验证。
+> **Note**: Behaviors involving physical hardware register timing, panel illumination, sleep/wake waveforms, and audio DMA still require final validation on real hardware.

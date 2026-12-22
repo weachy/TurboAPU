@@ -15,12 +15,16 @@ If `./macos-samples/` is not populated, `verify-kc` and `verify-dyld` skip missi
 
 ## 2. On-Hardware Regression Checklist
 - **Kext Load Order**: `Lilu.kext` (>= 1.7.0) -> `TurboAPU.kext` -> `AppleALC.kext` (must load after `TurboAPU.kext`). Remove `WhateverGreen.kext`.
-- **Boot Args**: `-tadbg` for verbose logging (`-taoled` for OLED AUX backlight; `-taoff` to disable).
+- **Boot Args**: `-tadbg` for verbose logging (`-taoled` for OLED AUX backlight; `-taedpdelay` to opt in to the 250 ms embedded eDP power-on settling delay; `-tanovisdefer` to keep `pool=0` in Pass 1 on `< 1 GiB` UMA for A/B debugging; `-taoff` to disable).
 - **IORegistry & Kernel Log Checks**:
   ```bash
   ioreg -l -w0 | grep -E "turboapu-|IOGVACodec|model"
   log show --predicate 'process == "kernel" AND eventMessage CONTAINS "TurboAPU"' --last 15m
   ```
+  Key diagnostics:
+  - `turboapu-low-uma`: `active`, `vramMB`, `visMB`, `gartOrigMB`, `gartAppliedMB`
+  - `turboapu-vram-fallback`: `routed`, `lowUma`, `deferVis`, `contig`, `nonContig`, `fullUma`, `fine`, `visDefer`, `fail`
+  - `turboapu-disp-timing` (with `-tadbg`): bounded display bring-up waterfall (`t=` / `dur=` in ms) for `powerUp`, `detectAll`, `detectLink`, `dpPwrCtrl`, `trainAttempt`, and `connEn`
 - **Functional Matrix**:
   - [ ] Boot & detection (`turboapu-family`, `turboapu-dcn`, `turboapu-vcn`)
   - [ ] Internal panel brightness slider (PWM / OLED AUX nits)
