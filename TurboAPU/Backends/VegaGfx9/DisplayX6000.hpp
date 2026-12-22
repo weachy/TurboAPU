@@ -69,6 +69,7 @@ public:
     static void processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size,
                                    const HardwareProfile& profile);
     static void publishDiagnostics(IORegistryEntry* target);
+    static void recordTiming(const char* line);
     static const SubsystemStatus& status();
 };
 #endif

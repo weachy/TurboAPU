@@ -56,6 +56,7 @@ struct Config {
     bool disableLowUmaVisDefer {false};       // -tanovisdefer: keep pool=0 in Pass 1 on low-UMA APUs (A/B test)
     bool useRealSmuRunning {true}; // -tasmustub restores the legacy forced-true probe
     bool forceOledAux {false};  // -taoled
+    bool edpPowerDelay {false}; // -taedpdelay: opt-in 250 ms settling delay on embedded eDP power-on
     bool forceVda {false};      // -taforcevda
     bool forceIgpu {false};     // -taforceigpu
     bool suppressGpuFatal {false}; // -tasuppressgpu (diagnostic only): log & return from

@@ -8,6 +8,7 @@
 
 #include <Backends/VegaGfx9/Backlight.hpp>
 #include <Backends/VegaGfx9/BacklightPanelData.hpp>
+#include <Backends/VegaGfx9/DisplayX6000.hpp>
 #include <Core/Config.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_api.hpp>
@@ -20,6 +21,7 @@
 #include <IOKit/graphics/IOGraphicsTypes.h>
 #include <IOKit/pwr_mgt/IOPM.h>
 #include <IOKit/pwr_mgt/RootDomain.h>
+#include <kern/clock.h>
 #include <kern/thread_call.h>
 #include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSData.h>
@@ -72,6 +74,13 @@ uint32_t gCurLevel                   = 0;
 uint32_t gMaxLevel                   = 0;
 uint32_t gMaxLookupAttempts          = 0;
 uint32_t gBkltSetCount               = 0;
+uint32_t gConnEnableLogCount         = 0;
+
+uint64_t bootMs() {
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    return ns / 1000000ULL;
+}
 uint32_t gWakeRestoreStage           = 0;
 IONotifier* gDisplayNotifier         = nullptr;
 thread_call_t gWakeRestoreCall       = nullptr;
@@ -199,6 +208,13 @@ void* wrapLinkCreate(void* initData) {
                 gAuxOledMode = true;
             }
         }
+        if (Config::current().debug) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "embeddedLink t=%llu link=%p sig=0x%X aux=%d",
+                     static_cast<unsigned long long>(bootMs()), link, signalType, gAuxOledMode ? 1 : 0);
+            SYSLOG("TurboAPU", "dispT: %s", line);
+            DisplayX6000::recordTiming(line);
+        }
         DBGLOG("TurboAPU", "Backlight: captured embedded panel link=%p sig=0x%X aux=%d",
                link, signalType, gAuxOledMode ? 1 : 0);
     }
@@ -306,6 +322,8 @@ IOReturn wrapSetAttributeForConnection(IOService* fb, IOIndex connectIndex, IOSe
 }
 
 IOReturn wrapGetAttributeForConnection(IOService* fb, IOIndex connectIndex, IOSelect attr, uintptr_t* value) {
+    const bool logConn = Config::current().debug && attr == kConnectionEnable && connectIndex == 0;
+    const uint64_t t0  = logConn ? bootMs() : 0ULL;
     IOReturn ret = gOrgGetAttr != 0 ? reinterpret_cast<GetAttrFn>(gOrgGetAttr)(fb, connectIndex, attr, value)
                                     : kIOReturnUnsupported;
     if (attr == kAttrBklt) {
@@ -314,20 +332,16 @@ IOReturn wrapGetAttributeForConnection(IOService* fb, IOIndex connectIndex, IOSe
         }
         return kIOReturnSuccess;
     }
-    if (attr == kConnectionEnable && connectIndex == 0 &&
-        (ret != kIOReturnSuccess || (value != nullptr && *value == 0U))) {
+    if (logConn && __atomic_fetch_add(&gConnEnableLogCount, 1U, __ATOMIC_RELAXED) < 8U) {
         const char* loc = fb != nullptr ? fb->getLocation() : nullptr;
-        const bool isFb0 = (loc == nullptr || (loc[0] == '0' && loc[1] == '\0'));
-        if (isFb0 && gEmbeddedLink != nullptr) {
-            for (int retry = 0; retry < 5; ++retry) {
-                IOSleep(20);
-                ret = gOrgGetAttr != 0 ? reinterpret_cast<GetAttrFn>(gOrgGetAttr)(fb, connectIndex, attr, value)
-                                       : kIOReturnUnsupported;
-                if (ret == kIOReturnSuccess && value != nullptr && *value != 0U) {
-                    break;
-                }
-            }
-        }
+        char line[128] {};
+        snprintf(line, sizeof(line), "connEn t=%llu dur=%llu loc=%s emb=%d ret=0x%X val=%lu",
+                 static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0),
+                 loc != nullptr ? loc : "-", gEmbeddedLink != nullptr ? 1 : 0,
+                 static_cast<unsigned>(ret),
+                 static_cast<unsigned long>(value != nullptr ? *value : 0U));
+        SYSLOG("TurboAPU", "dispT: %s", line);
+        DisplayX6000::recordTiming(line);
     }
     return ret;
 }
@@ -654,6 +668,10 @@ void Backlight::processAppleMccsControl(KernelPatcher& patcher, size_t id, mach_
 
 bool Backlight::hasEmbeddedPanel() {
     return gEmbeddedLink != nullptr;
+}
+
+void* Backlight::embeddedLink() {
+    return gEmbeddedLink;
 }
 
 } // namespace TurboAPU::VegaGfx9

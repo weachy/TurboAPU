@@ -32,6 +32,7 @@ void Config::init() {
     gConfig.disableLowUmaVisDefer = hasBootArg("-tanovisdefer");
     gConfig.useRealSmuRunning = !hasBootArg("-tasmustub");
     gConfig.forceOledAux  = hasBootArg("-taoled");
+    gConfig.edpPowerDelay = hasBootArg("-taedpdelay");
     gConfig.forceVda      = hasBootArg("-taforcevda");
     gConfig.forceIgpu        = hasBootArg("-taforceigpu");
     gConfig.suppressGpuFatal = hasBootArg("-tasuppressgpu");

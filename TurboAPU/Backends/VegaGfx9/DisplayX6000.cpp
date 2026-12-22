@@ -20,6 +20,7 @@
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_mach.hpp>
 #include <Headers/kern_util.hpp>
+#include <IOKit/IOLocks.h>
 #include <IOKit/IOService.h>
 #include <kern/clock.h>
 #include <libkern/c++/OSMetaClass.h>
@@ -59,6 +60,30 @@ const HardwareProfile& activeProfile() { return Controller::singleton().profile(
 DcnLinkPolicy gLinkPolicy {};
 ApuIpDiscoveryProfile gIpDiscovery {};
 SubsystemStatus gDisplayStatus {"DisplayX6000", SubsystemHealth::Uninitialized, "none", 0, 0};
+
+uint64_t bootMs() {
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    return ns / 1000000ULL;
+}
+
+uint32_t gPowerUpLogCount        = 0;
+uint32_t gInitLinkLogCount       = 0;
+uint32_t gTrainAttemptLogCount   = 0;
+uint32_t gDetectLinkLogCount     = 0;
+uint32_t gEstBootDispLogCount    = 0;
+uint32_t gDetectAllDispLogCount  = 0;
+uint32_t gDpPwrCtrlLogCount      = 0;
+uint32_t gReportLinkCapsLogCount = 0;
+
+IOLock* gTimingLock              = nullptr;
+char gTimingBuf[2048] {};
+size_t gTimingLen                = 0;
+
+void logTiming(const char* line) {
+    SYSLOG("TurboAPU", "dispT: %s", line);
+    DisplayX6000::recordTiming(line);
+}
 
 uint16_t wrapGetEnumeratedRevisionNumber(const void* self) {
     (void)self;
@@ -217,9 +242,16 @@ uint32_t wrapPowerUp(void* self) {
     if (flagsPtr != nullptr) {
         *flagsPtr |= 0x04U;
     }
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
     uint32_t ret = 0;
     if (gOrgPowerUp != 0) {
         ret = reinterpret_cast<uint32_t (*)(void*)>(gOrgPowerUp)(self);
+    }
+    if (Config::current().debug && __atomic_fetch_add(&gPowerUpLogCount, 1U, __ATOMIC_RELAXED) < 8U) {
+        char line[128] {};
+        snprintf(line, sizeof(line), "powerUp t=%llu dur=%llu ret=%u",
+                 static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0), ret);
+        logTiming(line);
     }
     DBGLOG("TurboAPU", "FB: powerUp exit ret=%u", ret);
     if (notifyAccel && gMessageAccelerator != nullptr) {
@@ -293,9 +325,19 @@ const ApuBrandingEntry* wrapGetGpuBrandingNameList(const void* self) {
 }
 
 uint32_t wrapInitializeLink(void* self) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
     uint32_t res = 0;
     if (gOrgInitializeLink != 0) {
         res = reinterpret_cast<uint32_t (*)(void*)>(gOrgInitializeLink)(self);
+    }
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gInitLinkLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "initLink#%u t=%llu dur=%llu link=%p res=%u", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0), self, res);
+            logTiming(line);
+        }
     }
     DBGLOG("TurboAPU", "DisplayX6000: AmdLink::initializeLink (lanes=%u, rate=%u kHz, dsc=%d, res=%u)",
            gLinkPolicy.maxLanes, gLinkPolicy.maxLinkRateKhz, gLinkPolicy.supportsDsc ? 1 : 0, res);
@@ -303,50 +345,120 @@ uint32_t wrapInitializeLink(void* self) {
 }
 
 uint32_t wrapTrainAttempt(void* self, const void* linkConfig, void* trainingResults) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
+    uint32_t res = 0;
     if (gOrgTrainAttempt != 0) {
-        return reinterpret_cast<uint32_t (*)(void*, const void*, void*)>(gOrgTrainAttempt)(self, linkConfig,
-                                                                                            trainingResults);
+        res = reinterpret_cast<uint32_t (*)(void*, const void*, void*)>(gOrgTrainAttempt)(self, linkConfig,
+                                                                                          trainingResults);
     }
-    return 0;
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gTrainAttemptLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "trainAttempt#%u t=%llu dur=%llu link=%p res=%u", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0), self, res);
+            logTiming(line);
+        }
+    }
+    return res;
 }
 
 uint32_t wrapDetectLink(void* self, uint32_t reason, void* linkStatus) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
+    uint32_t res = 0;
     if (gOrgDetectLink != 0) {
-        return reinterpret_cast<uint32_t (*)(void*, uint32_t, void*)>(gOrgDetectLink)(self, reason, linkStatus);
+        res = reinterpret_cast<uint32_t (*)(void*, uint32_t, void*)>(gOrgDetectLink)(self, reason, linkStatus);
     }
-    return 0;
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gDetectLinkLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "detectLink#%u t=%llu dur=%llu link=%p reason=%u res=%u", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0), self,
+                     reason, res);
+            logTiming(line);
+        }
+    }
+    return res;
 }
 
 uint32_t wrapEstablishBootDisplay(void* self) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
     const bool mmioReady = Controller::singleton().pci().isMmioReady();
     DBGLOG("TurboAPU", "DisplayX6000: establishBootDisplay (mmio=%d, gc=%u.%u, dcn=%u.%u)",
            mmioReady ? 1 : 0, gIpDiscovery.gcMajor, gIpDiscovery.gcMinor, gIpDiscovery.dcnMajor,
            gIpDiscovery.dcnMinor);
+    uint32_t res = 0;
     if (gOrgEstablishBootDisplay != 0) {
-        return reinterpret_cast<uint32_t (*)(void*)>(gOrgEstablishBootDisplay)(self);
+        res = reinterpret_cast<uint32_t (*)(void*)>(gOrgEstablishBootDisplay)(self);
     }
-    return 0;
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gEstBootDispLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "establishBoot#%u t=%llu dur=%llu mmio=%d res=%u", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0),
+                     mmioReady ? 1 : 0, res);
+            logTiming(line);
+        }
+    }
+    return res;
 }
 
 uint32_t wrapDetectAllDisplays(void* self) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
+    uint32_t res = 0;
     if (gOrgDetectAllDisplays != 0) {
-        return reinterpret_cast<uint32_t (*)(void*)>(gOrgDetectAllDisplays)(self);
+        res = reinterpret_cast<uint32_t (*)(void*)>(gOrgDetectAllDisplays)(self);
     }
-    return 0;
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gDetectAllDispLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "detectAll#%u t=%llu dur=%llu res=%u", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0), res);
+            logTiming(line);
+        }
+    }
+    return res;
 }
 
 void wrapDpReceiverPowerCtrl(void* link, bool powerOn) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
+    const void* embedded = Backlight::embeddedLink();
+    const bool isEmbeddedEdp = (embedded != nullptr && link == embedded);
     if (gOrgDpReceiverPowerCtrl != 0) {
         reinterpret_cast<void (*)(void*, bool)>(gOrgDpReceiverPowerCtrl)(link, powerOn);
     }
-    if (powerOn) {
+    if (powerOn && (!isEmbeddedEdp || Config::current().edpPowerDelay)) {
         IOSleep(250);
+    }
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gDpPwrCtrlLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "dpPwrCtrl#%u t=%llu dur=%llu link=%p edp=%d on=%d", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0), link,
+                     isEmbeddedEdp ? 1 : 0, powerOn ? 1 : 0);
+            logTiming(line);
+        }
     }
 }
 
 IOReturn wrapReportCapabilitiesLinkInfo(void* self) {
+    const uint64_t t0 = Config::current().debug ? bootMs() : 0ULL;
     const IOReturn ret = gOrgReportLinkCaps != 0 ? reinterpret_cast<IOReturn (*)(void*)>(gOrgReportLinkCaps)(self)
                                                  : kIOReturnSuccess;
+    if (Config::current().debug) {
+        const uint32_t n = __atomic_fetch_add(&gReportLinkCapsLogCount, 1U, __ATOMIC_RELAXED);
+        if (n < 8U) {
+            char line[128] {};
+            snprintf(line, sizeof(line), "reportLinkCaps#%u t=%llu dur=%llu ret=0x%X", n,
+                     static_cast<unsigned long long>(t0), static_cast<unsigned long long>(bootMs() - t0),
+                     static_cast<unsigned>(ret));
+            logTiming(line);
+        }
+    }
     AudioDcn::onLinkCapabilitiesReported();
     return ret;
 }
@@ -531,8 +643,9 @@ void applyApuFramebufferPatches(KernelPatcher& patcher, size_t id, mach_vm_addre
                static_cast<unsigned long long>(ihTarget));
     }
 
-    // Power-on-only DP receiver settling delay so external DP monitors recover cleanly
-    // after power-off or unplug/replug without delaying power-off transitions.
+    // Keep the 250 ms power-on DP receiver settling delay on external DP/HDMI links
+    // so hotplug and monitor recovery stay reliable. Skip it on embedded eDP by default
+    // to reduce early boot bring-up latency; pass -taedpdelay to opt back in for eDP.
     static constexpr uint8_t kDpReceiverPowerCtrl1404Pat[] = {
         0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x53, 0x48,
         0x83, 0xEC, 0x10, 0x41, 0x89, 0xF7, 0xB0, 0x02, 0x44, 0x28, 0xF8,
@@ -562,6 +675,9 @@ void applyApuFramebufferPatches(KernelPatcher& patcher, size_t id, mach_vm_addre
 
 void DisplayX6000::processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size,
                                       const HardwareProfile& profile) {
+    if (Config::current().debug && gTimingLock == nullptr) {
+        gTimingLock = IOLockAlloc();
+    }
     gLinkPolicy        = getDcnLinkPolicy(profile.dcn);
     gIpDiscovery       = buildApuIpDiscoveryProfile(profile);
     const auto offsets = getDcnDisplayOffsets(profile.dcn);
@@ -641,6 +757,34 @@ void DisplayX6000::processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm
 
 void DisplayX6000::publishDiagnostics(IORegistryEntry* target) {
     publishSubsystemDiagnostic(target, "turboapu-sub-displayx6000", gDisplayStatus);
+}
+
+void DisplayX6000::recordTiming(const char* line) {
+    if (!Config::current().debug || line == nullptr || gTimingLock == nullptr) {
+        return;
+    }
+    const size_t len = strlen(line);
+    if (len == 0) {
+        return;
+    }
+    char snap[sizeof(gTimingBuf)] {};
+    bool updated = false;
+    IOLockLock(gTimingLock);
+    if (gTimingLen + len + 3U <= sizeof(gTimingBuf)) {
+        memcpy(gTimingBuf + gTimingLen, line, len);
+        gTimingLen += len;
+        gTimingBuf[gTimingLen++] = ';';
+        gTimingBuf[gTimingLen++] = ' ';
+        gTimingBuf[gTimingLen]   = '\0';
+        memcpy(snap, gTimingBuf, gTimingLen + 1U);
+        updated = true;
+    }
+    IOLockUnlock(gTimingLock);
+    if (updated) {
+        if (auto* igpu = Controller::singleton().pci().igpu()) {
+            igpu->setProperty("turboapu-disp-timing", snap);
+        }
+    }
 }
 
 const SubsystemStatus& DisplayX6000::status() {

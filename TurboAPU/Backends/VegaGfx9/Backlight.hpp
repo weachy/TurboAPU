@@ -62,6 +62,7 @@ public:
                                       mach_vm_address_t slide, size_t size);
     static void processAppleMccsControl(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size);
     static bool hasEmbeddedPanel();
+    static void* embeddedLink();
 };
 #endif
 
