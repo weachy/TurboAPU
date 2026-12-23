@@ -165,7 +165,7 @@ constexpr uint32_t kVcnChannelEncLlq = 10U;
 constexpr uint32_t kVcnChannelJpeg = 12U;
 
 constexpr size_t kHwEngineVcn0Offset = 0x3F8U; // 0x3B8 + 8 * 8 (kAMDHWEngineTypeVCN0)
-constexpr size_t kAccelHwOffset = 0x18U;
+constexpr size_t kAccelHwOffset = 0x5C8U;      // AMDAccelChannel::m_pHW (+0x18 is AMDGraphicsAccelerator*)
 constexpr size_t kAccelHwChannelOffset = 0xE8U;
 constexpr size_t kHwChannelGetTypeVtableOff = 0x120U;
 

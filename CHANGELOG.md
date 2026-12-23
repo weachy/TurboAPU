@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Fixed a kernel panic (`CR2 = 0x1` in `VTDecoderXPCService` / `AMDGFX9VMM::getVMFaultInfo`) during VCN2 hardware reset by correcting `AMDAccelChannel::m_pHW` (`kAccelHwOffset`) in `VcnMediaController` from `0x18` (`AMDGraphicsAccelerator*`) to `0x5C8` (`AMDGFX9Hardware*`), verified across macOS 13–26.
+
 ## [0.7.3] - 2026-12-22
 
 ### Added
