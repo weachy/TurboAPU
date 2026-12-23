@@ -424,6 +424,7 @@ X6000FB = "com.apple.kext.AMDRadeonX6000Framebuffer"
 
 PATTERN_SOURCES = {
     "AccelX5000.cpp": "TurboAPU/Backends/VegaGfx9/AccelX5000.cpp",
+    "HwLibsPatcher.cpp": "TurboAPU/Backends/VegaGfx9/HwLibsPatcher.cpp",
     "DisplayX6000.cpp": "TurboAPU/Backends/VegaGfx9/DisplayX6000.cpp",
 }
 
@@ -447,26 +448,26 @@ PATTERN_GROUPS = [
     ),
     ("x5000.hwl_family", "AccelX5000.cpp", X5000, CODE, [("kHwlFamPat", None)], None),
     # --- AMDRadeonX5000HWLibs (firmware / PSP / SMU) ---
-    ("hwlibs.create_firmware", "AccelX5000.cpp", HWLIBS, CODE, [("kCreateFwPat", "kCreateFwMask")], None),
-    ("hwlibs.put_firmware", "AccelX5000.cpp", HWLIBS, CODE, [("kPutFwPat", None)], None),
+    ("hwlibs.create_firmware", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kCreateFwPat", "kCreateFwMask")], None),
+    ("hwlibs.put_firmware", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kPutFwPat", None)], None),
     # deviceTypeTable is const but Apple places it in __TEXT (n_sect 3), unlike
     # the two caps tables below which land in __DATA.
-    ("hwlibs.device_type_table", "AccelX5000.cpp", HWLIBS, CODE, [("kDevTypePat", None)], None),
-    ("hwlibs.caps_init_table", "AccelX5000.cpp", HWLIBS, DATA, [("kCapsInitPat", None)], None),
-    ("hwlibs.device_caps_table", "AccelX5000.cpp", HWLIBS, DATA, [("kDevCapPat", None)], None),
-    ("hwlibs.query_adapter_info", "AccelX5000.cpp", HWLIBS, CODE, [("kQaiOrig", None)], None),
+    ("hwlibs.device_type_table", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kDevTypePat", None)], None),
+    ("hwlibs.caps_init_table", "HwLibsPatcher.cpp", HWLIBS, DATA, [("kCapsInitPat", None)], None),
+    ("hwlibs.device_caps_table", "HwLibsPatcher.cpp", HWLIBS, DATA, [("kDevCapPat", None)], None),
+    ("hwlibs.query_adapter_info", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kQaiOrig", None)], None),
     (
         "hwlibs.psp_3_1_version",
-        "AccelX5000.cpp",
+        "HwLibsPatcher.cpp",
         HWLIBS,
         CODE,
         [("kPt144Orig", None), ("kPt12Orig", None), ("kPt2_144Orig", "kPt2_144Mask"), ("kPt2_OldOrig", "kPt2_OldMask")],
         None,
     ),
-    ("hwlibs.gc_sw_init", "AccelX5000.cpp", HWLIBS, CODE, [("kGcSwOrig", "kGcSwMask")], None),
+    ("hwlibs.gc_sw_init", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kGcSwOrig", "kGcSwMask")], None),
     (
         "hwlibs.psp_sw_init_1",
-        "AccelX5000.cpp",
+        "HwLibsPatcher.cpp",
         HWLIBS,
         CODE,
         [("kPspSw1_144Orig", None), ("kPspSw1_OldOrig", None)],
@@ -474,26 +475,26 @@ PATTERN_GROUPS = [
     ),
     (
         "hwlibs.psp_sw_init_2",
-        "AccelX5000.cpp",
+        "HwLibsPatcher.cpp",
         HWLIBS,
         CODE,
         [("kPspSw2_144Orig", "kPspSw2_144Mask"), ("kPspSw2_OldOrig", "kPspSw2_OldMask")],
         None,
     ),
-    ("hwlibs.is_sos_running", "AccelX5000.cpp", HWLIBS, CODE, [("kIsSosPat", None)], None),
-    ("hwlibs.security_caps", "AccelX5000.cpp", HWLIBS, CODE, [("kSecCaps13Pat", None)], None),
-    ("hwlibs.smu_send_message", "AccelX5000.cpp", HWLIBS, CODE, [("kSmuSendPat", None)], None),
-    ("hwlibs.smu_init_fnptr_list", "AccelX5000.cpp", HWLIBS, CODE, [("kSmuInitPat", "kSmuInitMask")], None),
-    ("hwlibs.gc_set_fw_entry", "AccelX5000.cpp", HWLIBS, CODE, [("kGcSetFwPat", "kGcSetFwMask")], None),
-    ("hwlibs.sdma_init_fnptr_list", "AccelX5000.cpp", HWLIBS, CODE, [("kSdmaInitPat", "kSdmaInitMask")], None),
+    ("hwlibs.is_sos_running", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kIsSosPat", None)], None),
+    ("hwlibs.security_caps", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kSecCaps13Pat", None)], None),
+    ("hwlibs.smu_send_message", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kSmuSendPat", None)], None),
+    ("hwlibs.smu_init_fnptr_list", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kSmuInitPat", "kSmuInitMask")], None),
+    ("hwlibs.gc_set_fw_entry", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kGcSetFwPat", "kGcSetFwMask")], None),
+    ("hwlibs.sdma_init_fnptr_list", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kSdmaInitPat", "kSdmaInitMask")], None),
     # PSP 3.1 only. These five entry points do not exist on macOS 13.x / 14.0-14.3;
     # they are absent in the 13.6.7 and 14.3 collections and present in 14.8.9,
     # 15.8.1 and 26.7.1. The driver guards them behind the same PSP-3.1 check.
-    ("hwlibs.load_sos", "AccelX5000.cpp", HWLIBS, CODE, [("kLoadSos144Pat", None)], (14, 4)),
-    ("hwlibs.load_sysdrv", "AccelX5000.cpp", HWLIBS, CODE, [("kLoadSys144Pat", None)], (14, 4)),
-    ("hwlibs.set_ecc_mode", "AccelX5000.cpp", HWLIBS, CODE, [("kSetEcc144Pat", None)], (14, 4)),
-    ("hwlibs.psp_reset", "AccelX5000.cpp", HWLIBS, CODE, [("kReset144Pat", None)], (14, 4)),
-    ("hwlibs.psp_cmd_km_submit", "AccelX5000.cpp", HWLIBS, CODE, [("kCmdKm144Pat", None)], (14, 4)),
+    ("hwlibs.load_sos", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kLoadSos144Pat", None)], (14, 4)),
+    ("hwlibs.load_sysdrv", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kLoadSys144Pat", None)], (14, 4)),
+    ("hwlibs.set_ecc_mode", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kSetEcc144Pat", None)], (14, 4)),
+    ("hwlibs.psp_reset", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kReset144Pat", None)], (14, 4)),
+    ("hwlibs.psp_cmd_km_submit", "HwLibsPatcher.cpp", HWLIBS, CODE, [("kCmdKm144Pat", None)], (14, 4)),
     # --- AMDRadeonX6000Framebuffer (display) ---
     ("x6000fb.cail_asic_caps", "DisplayX6000.cpp", X6000FB, DATA, [("kCailPat", None)], None),
     ("x6000fb.populate_device_info", "DisplayX6000.cpp", X6000FB, CODE, [("kPopDevOrig", "kPopDevMask")], None),
