@@ -6,10 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Fixed
-- Fixed a kernel panic (`CR2 = 0x1` in `VTDecoderXPCService` / `AMDGFX9VMM::getVMFaultInfo`) during VCN2 hardware reset by correcting `AMDAccelChannel::m_pHW` (`kAccelHwOffset`) in `VcnMediaController` from `0x18` (`AMDGraphicsAccelerator*`) to `0x5C8` (`AMDGFX9Hardware*`), verified across macOS 13–26.
-
-## [0.7.3] - 2026-12-22
+## [0.7.3] - 2026-12-23
 
 ### Added
 - Opt-in `-taedpdelay` boot argument to re-enable the 250 ms power-on settling delay on embedded eDP panels (`DisplayX6000`).
@@ -25,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Updated `Tests/README.md` and `docs/PROVENANCE.md` for DCN 1.0 backlight coverage.
 
 ### Fixed
+- Fixed a kernel panic (`CR2 = 0x1` in `VTDecoderXPCService` / `AMDGFX9VMM::getVMFaultInfo`) during VCN2 hardware reset by correcting `AMDAccelChannel::m_pHW` (`kAccelHwOffset`) in `VcnMediaController` from `0x18` (`AMDGraphicsAccelerator*`) to `0x5C8` (`AMDGFX9Hardware*`), verified across macOS 13–26.
 - Strictly honored `onlyNonVisible` in Pass 3 (`16 KiB` / `4 KiB`) fine-grained fallback so `pool=2` is never used when forbidden.
 - Fixed arm64 CI build failure in `Tests/test_memory_fallback.cpp` caused by undeclared `PAGE_SIZE`.
 
