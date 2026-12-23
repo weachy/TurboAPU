@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    if: github.repository == 'weachy/TurboAPU'
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout TurboAPU
