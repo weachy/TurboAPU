@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.7.4] - Unreleased
 
+### Fixed
+- Deferred RLC golden-settings MMIO (`0x2198` / `0x219C`) out of subsequent `AMDGFX9Hardware::initHWInfo()` calls (wake `powerUpHW`) to a kernel `thread_call` (2.5 s initial delay, up to 3 retries after verifying PCI D0) to avoid post-wake spinlock timeout panics on Picasso (`0x15D8`) laptops.
+
 ## [0.7.3] - 2026-12-23
 
 ### Added

@@ -20,6 +20,8 @@
 #include <Headers/kern_util.hpp>
 #include <IOKit/IOLib.h>
 #include <Subsystems/Media/VcnMediaController.hpp>
+#include <kern/clock.h>
+#include <kern/thread_call.h>
 #include <libkern/c++/OSMetaClass.h>
 #include <mach/i386/vm_param.h>
 
@@ -93,6 +95,44 @@ void applyGoldenSettings() {
     }
 }
 
+constexpr uint32_t kGoldenDeferInitialMs = 2500U;
+constexpr uint32_t kGoldenDeferRetryMs   = 1500U;
+constexpr uint32_t kGoldenDeferMaxTries  = 4U;
+
+thread_call_t gGoldenCall = nullptr;
+bool gGoldenPending       = false;
+uint32_t gGoldenAttempts  = 0U;
+
+void scheduleDeferredGoldenSettings(uint32_t delayMs) {
+    if (gGoldenCall == nullptr) {
+        return;
+    }
+    uint64_t deadline = 0;
+    clock_interval_to_deadline(delayMs, kMillisecondScale, &deadline);
+    thread_call_enter_delayed(gGoldenCall, deadline);
+}
+
+void deferredGoldenSettingsCallback(thread_call_param_t, thread_call_param_t) {
+    const auto& pci = Controller::singleton().pci();
+    if (!pci.isMmioReady() || !pci.isInD0()) {
+        const uint32_t attempt = __atomic_add_fetch(&gGoldenAttempts, 1U, __ATOMIC_RELAXED);
+        if (attempt < kGoldenDeferMaxTries) {
+            scheduleDeferredGoldenSettings(kGoldenDeferRetryMs);
+            return;
+        }
+        SYSLOG("TurboAPU", "AccelX5000: deferred golden settings skipped (mmio=%d d0=%d attempts=%u)",
+               pci.isMmioReady() ? 1 : 0, pci.isInD0() ? 1 : 0, attempt);
+        __atomic_store_n(&gGoldenAttempts, 0U, __ATOMIC_RELEASE);
+        __atomic_store_n(&gGoldenPending, false, __ATOMIC_RELEASE);
+        return;
+    }
+    applyGoldenSettings();
+    const uint32_t attempt = __atomic_add_fetch(&gGoldenAttempts, 1U, __ATOMIC_RELAXED);
+    DBGLOG("TurboAPU", "AccelX5000: deferred golden settings applied (attempt=%u)", attempt);
+    __atomic_store_n(&gGoldenAttempts, 0U, __ATOMIC_RELEASE);
+    __atomic_store_n(&gGoldenPending, false, __ATOMIC_RELEASE);
+}
+
 void wrapSetDriverBundleNames(void* self) {
     if (gOrgSetDriverBundleNames != 0) {
         reinterpret_cast<void (*)(void*)>(gOrgSetDriverBundleNames)(self);
@@ -114,12 +154,17 @@ uint32_t wrapInitHWInfo(void* self) {
     if (gOrgInitHWInfo != 0) {
         res = reinterpret_cast<uint32_t (*)(void*)>(gOrgInitHWInfo)(self);
     }
-    applyGoldenSettings();
-    const auto fwReady = verifyRequiredFirmwareSet(activeProfile());
-    __atomic_fetch_add(&gInitHwInfoCalls, 1U, __ATOMIC_RELAXED);
+    const uint32_t callNum = __atomic_add_fetch(&gInitHwInfoCalls, 1U, __ATOMIC_RELAXED);
     __atomic_store_n(&gInitHwInfoLastRes, res, __ATOMIC_RELAXED);
-    DBGLOG("TurboAPU", "AccelX5000: initHWInfo (res=%u, fw=%u/%u)", res, fwReady.presentCount,
-           fwReady.requiredCount);
+    if (callNum == 1U) {
+        applyGoldenSettings();
+    } else if (!__atomic_exchange_n(&gGoldenPending, true, __ATOMIC_ACQ_REL)) {
+        __atomic_store_n(&gGoldenAttempts, 0U, __ATOMIC_RELEASE);
+        scheduleDeferredGoldenSettings(kGoldenDeferInitialMs);
+    }
+    const auto fwReady = verifyRequiredFirmwareSet(activeProfile());
+    DBGLOG("TurboAPU", "AccelX5000: initHWInfo #%u (res=%u, fw=%u/%u, deferred=%d)", callNum, res,
+           fwReady.presentCount, fwReady.requiredCount, callNum == 1U ? 0 : 1);
     return res;
 }
 
@@ -669,6 +714,10 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
     (void)profile;
     __atomic_fetch_add(&gX5000Patched, 1U, __ATOMIC_RELAXED);
     DBGLOG("TurboAPU", "VegaGfx9: X5000 enter");
+
+    if (gGoldenCall == nullptr) {
+        gGoldenCall = thread_call_allocate(deferredGoldenSettingsCallback, nullptr);
+    }
 
     PatchTransaction tx(patcher, gAccelStatus);
     tx.routeRequired(id, "__ZN41AMDRadeonX5000_AMDGFX9GraphicsAccelerator20setDriverBundleNamesEv",

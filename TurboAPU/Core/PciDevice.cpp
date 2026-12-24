@@ -135,6 +135,21 @@ void PciDevice::unmapMmio() {
     }
 }
 
+bool PciDevice::isInD0() const {
+    if (pciDev == nullptr) {
+        return false;
+    }
+    const UInt8 pmCap = pciDev->findPCICapability(kIOPCIPowerManagementCapability);
+    if (pmCap == 0) {
+        return true;
+    }
+    const UInt16 pmcsr = pciDev->configRead16(pmCap + 4U);
+    if (pmcsr == 0xFFFFU) {
+        return false;
+    }
+    return (pmcsr & 0x0003U) == 0U;
+}
+
 uint32_t PciDevice::readReg32(uint32_t regIndex) const {
     if (!isMmioReady()) {
         return 0xFFFFFFFFu;

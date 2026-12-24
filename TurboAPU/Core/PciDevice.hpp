@@ -42,6 +42,7 @@ public:
     bool mapMmio();
     void unmapMmio();
     bool isMmioReady() const { return mmioPtr != nullptr && mmioMap != nullptr; }
+    bool isInD0() const;
 
     uint32_t readReg32(uint32_t regIndex) const;
     void writeReg32(uint32_t regIndex, uint32_t value) const;
