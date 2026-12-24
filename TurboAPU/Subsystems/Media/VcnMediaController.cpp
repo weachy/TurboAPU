@@ -102,6 +102,7 @@ ClearVmFaultFn gFnClearVmFault {nullptr};
 void* gVcnHwObj {nullptr};
 void* gVcn2EngineObj {nullptr};
 bool gEngineResetting {false};
+uint32_t gReplayActiveMask {0U};
 
 uint32_t gMmhubMmioApplied {0U};
 uint32_t gMmhubSdmaApplied {0U};
@@ -497,10 +498,11 @@ bool wrapEngineReset(void* engine, uint32_t ring, uint32_t* mask) {
         return false;
     }
 
-    const auto engBase = reinterpret_cast<uintptr_t>(engine);
-    const bool hadDec  = *reinterpret_cast<const uint32_t*>(engBase + kVcnEngineDecUsersOff) != 0U;
-    const bool hadEnc  = *reinterpret_cast<const uint32_t*>(engBase + kVcnEngineEncUsersOff) != 0U;
-    const uint32_t active = (hadDec ? 1U : 0U) | (hadEnc ? 6U : 0U);
+    const auto engBase      = reinterpret_cast<uintptr_t>(engine);
+    const bool hadDec       = *reinterpret_cast<const uint32_t*>(engBase + kVcnEngineDecUsersOff) != 0U;
+    const bool hadEnc       = *reinterpret_cast<const uint32_t*>(engBase + kVcnEngineEncUsersOff) != 0U;
+    const uint32_t replay   = __atomic_load_n(&gReplayActiveMask, __ATOMIC_ACQUIRE);
+    const uint32_t active   = (hadDec ? 1U : 0U) | (hadEnc ? 6U : 0U) | replay | (1U << ring);
 
     void* hw  = __atomic_load_n(&gVcnHwObj, __ATOMIC_ACQUIRE);
     void* vmm = vmmFromHw(hw);
@@ -510,7 +512,7 @@ bool wrapEngineReset(void* engine, uint32_t ring, uint32_t* mask) {
 
     uint32_t stopped  = 0U;
     uint32_t combined = 0U;
-    bool ok           = (active != 0U);
+    bool ok           = true;
     for (uint32_t i = 0U; ok && i < 3U; ++i) {
         const uint32_t r   = (ring + i) % 3U;
         const uint32_t bit = 1U << r;
@@ -519,14 +521,14 @@ bool wrapEngineReset(void* engine, uint32_t ring, uint32_t* mask) {
         }
         uint32_t affected = 0U;
         const bool res    = gOrgEngineReset(engine, r, &affected);
-        if (affected != 0U) {
-            stopped |= bit;
-        }
-        if (!res || affected == 0U || (affected & combined) != 0U) {
+        if (!res || (affected & combined) != 0U) {
             ok = false;
             break;
         }
-        combined |= affected;
+        if (affected != 0U) {
+            stopped |= bit;
+            combined |= affected;
+        }
     }
 
     if (ok && hasFault && gFnClearVmFault != nullptr) {
@@ -587,6 +589,15 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
     const bool hadEnc    = (*reinterpret_cast<const uint32_t*>(engBase + kVcnEngineEncUsersOff) != 0U);
     const bool hadJpeg   = (*reinterpret_cast<const uint32_t*>(engBase + kVcnEngineJpegUsersOff) != 0U);
 
+    uint32_t activeMask = (hadDec ? 1U : 0U) | (hadEnc ? 6U : 0U);
+    if (chType == kVcnChannelDec) {
+        activeMask |= 1U;
+    } else if (chType == kVcnChannelEnc) {
+        activeMask |= 2U;
+    } else if (chType == kVcnChannelEncLlq) {
+        activeMask |= 4U;
+    }
+
     // Stop active companion queues so HWLibs active_queue_count drops to 0 and triggers
     // full _engine_uninitialize / _engine_initialize instead of a no-op reset.
     if (hadDec) {
@@ -600,7 +611,11 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
         (void)gVcnStopQueue(vcnEngine, kVcnChannelJpeg);
     }
 
+    // Preserve the pre-stop active ring mask for wrapEngineReset(), since stopQueue()
+    // decrements the user counters at 0x2B8/0x2BC before orgFn(self) runs.
+    __atomic_store_n(&gReplayActiveMask, activeMask, __ATOMIC_RELEASE);
     const uint32_t outMask = orgFn != nullptr ? orgFn(self) : 0U;
+    __atomic_store_n(&gReplayActiveMask, 0U, __ATOMIC_RELEASE);
 
     if (hadDec) {
         (void)gVcnStartQueue(vcnEngine, kVcnChannelDec);
