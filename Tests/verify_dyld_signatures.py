@@ -7,6 +7,7 @@ signatures driven directly by Specs/user_patches_<arch>.json across macOS 13-26.
 import json
 import os
 import pathlib
+import re
 import struct
 import sys
 
@@ -28,11 +29,42 @@ GL_KC_SAMPLES = [
 
 IMAGE_MAP = {
     "MTL": "AMDRadeonX5000MTLDriver.bundle/Contents/MacOS/AMDRadeonX5000MTLDriver",
+    "METAL": "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
     "VA1": "AMDRadeonVADriver.bundle/Contents/MacOS/AMDRadeonVADriver",
     "VA2": "AMDRadeonVADriver2.bundle/Contents/MacOS/AMDRadeonVADriver2",
     "GVA": "AppleGVA.framework/Versions/A/AppleGVA",
     "VT": "VideoToolbox.framework/Versions/A/VideoToolbox",
 }
+
+
+def parse_cpp_array(path: pathlib.Path, name: str) -> list[int]:
+    text = path.read_text(encoding="utf-8")
+    m = re.search(rf"{re.escape(name)}\[\]\s*=\s*\{{(.*?)\}};", text, re.DOTALL)
+    if not m:
+        raise ValueError(f"Could not find C++ array {name} in {path}")
+    body = re.sub(r"//.*", "", m.group(1))
+    return [int(tok, 0) for tok in re.findall(r"0x[0-9A-Fa-f]+|\d+", body)]
+
+
+def load_uma_signatures(repo_root: pathlib.Path):
+    x5_mem = repo_root / "TurboAPU" / "Subsystems" / "Memory" / "X5000Memory.cpp"
+    gl_hdr = repo_root / "TurboAPU" / "Subsystems" / "Memory" / "GLResourceBudgetPatch.hpp"
+
+    def spec_to_pat_mask(vals: list[int]) -> tuple[bytes, bytes]:
+        return bytes(v & 0xFF for v in vals), bytes(0x00 if v > 0xFF else 0xFF for v in vals)
+
+    ws_pat, ws_mask = spec_to_pat_mask(parse_cpp_array(x5_mem, "metalWorkingSetSpec"))
+    seg_pat, seg_mask = spec_to_pat_mask(parse_cpp_array(x5_mem, "metalSegmentSpec"))
+    seg13_pat, seg13_mask = spec_to_pat_mask(parse_cpp_array(x5_mem, "metalSegmentSpec13"))
+    sg_vals = parse_cpp_array(x5_mem, "ShareGroupFind")
+    gl_vals = parse_cpp_array(gl_hdr, "Find")
+    return {
+        "uma-metal-working-set": ("METAL", ws_pat, ws_mask),
+        "uma-metal-segment": ("MTL", seg_pat, seg_mask),
+        "uma-metal-segment-13": ("MTL", seg13_pat, seg13_mask),
+        "uma-gl-share-group": ("GL", bytes(sg_vals), b"\xff" * len(sg_vals)),
+        "uma-gl-resource-list": ("GL", bytes(gl_vals), b"\xff" * len(gl_vals)),
+    }
 
 
 def find_masked(buf: bytes, pat: bytes, mask: bytes):
@@ -188,6 +220,7 @@ def main() -> int:
         return 1 if require_all else 0
 
     all_ok = True
+    uma_sigs = load_uma_signatures(repo_root)
     for os_name, (rel_dir, darwin_major) in DYLD_SAMPLES.items():
         dyld_dir = data_root / rel_dir
         if not dyld_dir.exists():
@@ -226,6 +259,17 @@ def main() -> int:
                 if verify.get("check_page_coverage") and not check_page_coverage(dyld_dir, IMAGE_MAP[img_tag], hits, var, os_name, rule["id"]):
                     all_ok = False
 
+        seg_key = "uma-metal-segment-13" if darwin_major == 22 else "uma-metal-segment"
+        for uma_id in ("uma-metal-working-set", seg_key):
+            img_tag, pat, mask = uma_sigs[uma_id]
+            buf = image_cache.get(img_tag)
+            hits = find_masked(buf, pat, mask) if buf is not None else []
+            if len(hits) != 1:
+                print(f"[FAIL] {os_name} {img_tag} {uma_id}: expected 1 hit(s), got {len(hits)}")
+                all_ok = False
+            else:
+                print(f"[PASS] {os_name} {img_tag} {uma_id}: 1 hit(s) ({hex(hits[0])})")
+
     for os_name, kc_dir, darwin_major in GL_KC_SAMPLES:
         gl_path = data_root / kc_dir / "GLDriver.bin"
         if not gl_path.exists():
@@ -254,6 +298,15 @@ def main() -> int:
                 all_ok = False
             else:
                 print(f"[PASS] {os_name} GL {rule['id']}: {len(hits)} hit(s) ({', '.join(hex(x) for x in hits)})")
+
+        for uma_id in ("uma-gl-share-group", "uma-gl-resource-list"):
+            _, pat, mask = uma_sigs[uma_id]
+            hits = find_masked(gl_buf, pat, mask)
+            if len(hits) != 1:
+                print(f"[FAIL] {os_name} GL {uma_id}: expected 1 hit(s), got {len(hits)}")
+                all_ok = False
+            else:
+                print(f"[PASS] {os_name} GL {uma_id}: 1 hit(s) ({hex(hits[0])})")
 
     return 0 if all_ok else 1
 
