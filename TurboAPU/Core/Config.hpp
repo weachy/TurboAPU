@@ -58,6 +58,7 @@ struct Config {
     bool edpPowerDelay {false}; // -taedpdelay: opt-in 250 ms settling delay on embedded eDP power-on
     bool forceVda {false};      // -taforcevda
     bool forceIgpu {false};     // -taforceigpu
+    bool unifiedMemory {false}; // -tauma: pageable backing, native-small, hot cache, PTE coalescing
     bool suppressGpuFatal {false}; // -tasuppressgpu (diagnostic only): log & return from
                                  // doGPUPanic / missing-accel IRI3 instead of panicking.
                                  // Default is false so real failures are never masked.

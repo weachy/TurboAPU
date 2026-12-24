@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.7.4] - Unreleased
 
+### Added
+- Experimental `-tauma` unified-memory path for Renoir / Lucienne / Cezanne / Barcelo with pageable system backing, native-small placement, residency tracking, hot backing cache, PTE coalescing, and dynamic Metal/OpenGL budgets. `-tauma` enables the complete path; there are no separate UMA tuning boot arguments.
+- Host-side UMA placement, residency, budget, telemetry, and GL signature tests in `Tests/test_memory_policy.cpp`.
+- `docs/X5000_UNIFIED_MEMORY.md` documenting the `-tauma` path, telemetry, and validation coverage.
+
 ### Fixed
 - Preserved active VCN2 ring mask across `stopQueue()` during GPU reset to prevent skipped resets and `WindowServer` watchdog panics, while guarding against empty resets (`combined == 0`), concurrent `gReplayActiveMask` races, and non-APU `vcnEngine` access on dual-GPU systems (`VcnMediaController`).
 - Fixed internal panel brightness restoration after clamshell lid-open and controller wake/power-up by listening to `gIOGeneralInterest` clamshell events and triggering `Backlight::onControllerPowerUp()` (`Backlight`, `DisplayX6000`).

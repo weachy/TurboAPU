@@ -25,7 +25,7 @@
 
 ## Known Limitations
 
-- **UMA Framebuffer Size (`< 1 GiB`)**: Full unified memory backing for `512 MiB` UMA systems is not yet implemented. Where BIOS allows, set UMA buffer size to `>= 1 GiB` (see [ROADMAP.md](ROADMAP.md)).
+- **UMA Framebuffer Size (`< 1 GiB`)**: The default path keeps the native low-UMA allocator. The experimental `-tauma` path adds pageable system-memory backing on Renoir / Lucienne / Cezanne / Barcelo and still requires per-machine validation, especially with a `512 MiB` BIOS carve-out. See [docs/X5000_UNIFIED_MEMORY.md](docs/X5000_UNIFIED_MEMORY.md) for the enabled features, telemetry, and validation scope.
 - **VCN2 Hardware Encode (macOS 13 / 14)**: `H.264` / `HEVC` hardware encoding on Ventura and Sonoma is still under active refinement.
 - **VP9 Hardware Decode**: Out of scope for `TurboAPU` (not planned for this repository; may be explored as a separate standalone kext in the future).
 
@@ -44,6 +44,7 @@
 | `-taedpdelay` | Enable delayed eDP power-up sequencing |
 | `-taforcevda` | Force iGPU VDA when an external AMD GPU is present |
 | `-taforceigpu` | Force driving the AMD iGPU even when a compatible dGPU is active |
+| `-tauma` | Enable experimental pageable unified-memory backing on supported Renoir-family APUs (complete path: native-small placement, 256 MiB hot backing cache, PTE map/release coalescing, pooled hand-back, dynamic Metal/OpenGL budgets) |
 
 For diagnostic/internal flags (`-tanopsp`, `-tasmustub`, `-tasuppressgpu`, `-tadump`) and log collection, see [docs/TESTING_AND_DEBUGGING.md](docs/TESTING_AND_DEBUGGING.md).
 
