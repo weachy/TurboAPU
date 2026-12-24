@@ -40,6 +40,9 @@ bool requested();
 // and X5000 routes. AccelX5000 uses this to keep its native carve-out allocator
 // policy in sync with the new pageable backing path.
 bool managesX5000();
+// True while -tauma is requested and IOAcceleratorFamily2 / AMDRadeonX5000
+// compatibility checks have not both finished yet.
+bool userBudgetPending();
 
 #ifdef KERNEL
 void processIOAccelerator(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size);

@@ -3581,6 +3581,12 @@ bool requested() { return enabledAtBoot; }
 
 bool managesX5000() { return requested() && ready(); }
 
+bool userBudgetPending()
+{
+    if (!requested() || !deviceAllowed()) { return false; }
+    return !ioChecked || !amdChecked;
+}
+
 const UserSite* userBudgetSites(size_t& count)
 {
     // Only expose the Metal/OpenGL budget sites once the device profile is

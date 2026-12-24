@@ -148,6 +148,9 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
         if (!X5000Memory::requested()) {
             return true;
         }
+        if (X5000Memory::userBudgetPending()) {
+            return false;
+        }
         size_t count = 0;
         const auto* sites = X5000Memory::userBudgetSites(count);
         if (count == 0) {
@@ -180,6 +183,9 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
         size_t umaCount = 0;
         const auto* umaSites = X5000Memory::userBudgetSites(umaCount);
         for (size_t index = 0; index < umaCount && index < 64; ++index) {
+            if (__atomic_load_n(&gUmaAppliedSiteCounts[index], __ATOMIC_ACQUIRE) != 0U) {
+                continue;
+            }
             const auto& site = umaSites[index];
             const bool sharedCache = target == PatchTargetKind::SharedCache;
             if (site.sharedCache != sharedCache ||
@@ -215,15 +221,14 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
             }
             uint8_t original[112] {};
             memcpy(original, pageData + writeOffset, site.patch.replaceSize);
-            if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) != KERN_SUCCESS) {
-                SYSLOG("TurboAPU", "UMA budget site %zu cannot enable kernel writes", index);
-                continue;
-            }
             if (!gPageCache.recordCachedSite(tag, static_cast<uint16_t>(writeOffset), site.patch.replace,
                                             static_cast<uint8_t>(site.patch.replaceSize), original,
                                             reinterpret_cast<uint64_t>(vp), pageOffset)) {
-                MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
                 SYSLOG("TurboAPU", "UMA budget site %zu could not be cached", index);
+                continue;
+            }
+            if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) != KERN_SUCCESS) {
+                SYSLOG("TurboAPU", "UMA budget site %zu cannot enable kernel writes", index);
                 continue;
             }
             memcpy(pageData + writeOffset, site.patch.replace, site.patch.replaceSize);
