@@ -20,6 +20,7 @@
 #include <Headers/kern_api.hpp>
 #include <Headers/kern_util.hpp>
 #include <Subsystems/Media/VcnMediaController.hpp>
+#include <Subsystems/Memory/X5000Memory.hpp>
 #include <Subsystems/UserSpace/UserPatchEngine.hpp>
 
 namespace TurboAPU::VegaGfx9 {
@@ -115,6 +116,7 @@ bool VegaGfx9Backend::init() {
     }
     initialized = true;
     Backlight::init();
+    X5000Memory::init();
 
     lilu.onKextLoadForce(
         kTargetKexts, kKextCount,
@@ -157,6 +159,7 @@ void VegaGfx9Backend::processKext(KernelPatcher& patcher, size_t id, mach_vm_add
     const bool hasExtAmd = pciDev->hasExternalAmdGpu();
     if (id == kTargetKexts[kKextX5000].loadIndex) {
         DBGLOG("TurboAPU", "VegaGfx9: kext X5000 accel");
+        X5000Memory::processX5000(patcher, id, slide, size);
         AccelX5000::processX5000(patcher, id, slide, size, hwProfile);
         Subsystems::Media::VcnMediaController::processX5000(patcher, id, slide, size, hwProfile, hasExtAmd);
         if (pciDev != nullptr) {
@@ -185,6 +188,7 @@ void VegaGfx9Backend::processKext(KernelPatcher& patcher, size_t id, mach_vm_add
         AgdpPolicy::processKext(patcher, &kTargetKexts[kKextAGDP]);
     } else if (id == kTargetKexts[kKextIOAccel].loadIndex) {
         DBGLOG("TurboAPU", "VegaGfx9: kext IOAccel");
+        X5000Memory::processIOAccelerator(patcher, id, slide, size);
         DisplayPipeVrr::processIOAccelerator(patcher, id, slide, size);
     } else if (id == kTargetKexts[kKextX6000].loadIndex) {
         DBGLOG("TurboAPU", "VegaGfx9: kext X6000 accel");

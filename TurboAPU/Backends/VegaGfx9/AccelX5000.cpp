@@ -20,6 +20,7 @@
 #include <Headers/kern_util.hpp>
 #include <IOKit/IOLib.h>
 #include <Subsystems/Media/VcnMediaController.hpp>
+#include <Subsystems/Memory/X5000Memory.hpp>
 #include <kern/clock.h>
 #include <kern/thread_call.h>
 #include <libkern/c++/OSMetaClass.h>
@@ -823,7 +824,8 @@ void AccelX5000::processX5000(KernelPatcher& patcher, size_t id, mach_vm_address
     if (vram.fnAllocateNonContiguous == nullptr) {
         patcher.clearError();
     }
-    if (vram.fnAllocateMemory != nullptr && vram.fnAllocateNonContiguous != nullptr) {
+    if (!X5000Memory::managesX5000() && vram.fnAllocateMemory != nullptr &&
+        vram.fnAllocateNonContiguous != nullptr) {
         const bool routedLarge = PatchUtils::routeSymbolSafe(
             patcher, id,
             "__ZN26AMDRadeonX5000_AMDHWMemory19allocateLargeBlocksEP16AMDMemoryElementyyy15_eOP_ORIGINATOR9_eOP_TYPEb",

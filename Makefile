@@ -31,6 +31,8 @@ test: gen-patches
 	./build/Tests/test_display_patches
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_memory_fallback.cpp -o build/Tests/test_memory_fallback
 	./build/Tests/test_memory_fallback
+	clang++ -std=c++17 -Wall -Wextra -Werror -ITurboAPU Tests/test_memory_policy.cpp -o build/Tests/test_memory_policy
+	./build/Tests/test_memory_policy
 
 verify-kc:
 	python3 Tests/verify_kc_symbols.py

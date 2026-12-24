@@ -16,6 +16,7 @@ TurboAPU/
 ├── TurboAPU/
 │   ├── Core/                     # Boot-args (-ta*), PCI discovery, HardwareProfile, PatternMatch
 │   ├── Subsystems/
+│   │   ├── Memory/               # X5000 UMA placement/residency policy, pageable backing, GL budget
 │   │   ├── UserSpace/            # Spec-driven UBC page transaction engine + generated constexpr tables
 │   │   └── Media/                # VCN2 X5000<->X6000 hardware video decode/encode bridge
 │   ├── Backends/
@@ -32,6 +33,12 @@ TurboAPU/
 - Future RDNA 2 support can reuse `UserPatchEngine` and `DisplayPatches::resetFromSpecs` directly by adding `Specs/user_patches_gfx103.json`, paired with a dedicated `AMDRadeonX6000` kernel backend under `Backends/Rdna2Gfx103/`.
 
 See [PROVENANCE.md](PROVENANCE.md) for per-module binary provenance and [INTEROP_NOTES.md](INTEROP_NOTES.md) for empirical macOS 13–26 ABI and hardware bring-up findings.
+
+## Unified Memory Path
+- `-tauma` is opt-in and limited to hardware profiles with `supportsUnifiedMemory` (Renoir / Lucienne / Cezanne / Barcelo). The native allocator remains the default when the flag is absent.
+- `X5000Memory` verifies the IOAcceleratorFamily2 and AMDRadeonX5000 binary ABIs before installing routes, then uses pageable system-memory backings for eligible resources while keeping scanout, special, and auxiliary allocations native.
+- `-tauma` turns on the complete path at once: native-small placement (96 MiB carve-out budget), hot backing cache (256 MiB), PTE map/release coalescing, pooled hand-back, and dynamic Metal/OpenGL budgets. There are no separate tuning switches. IOAccelerator hooks and user-space budget sites are only installed/exposed after the device profile and both ABI checks allow the path.
+- `UserPatchEngine` discovers the Metal and OpenGL budget sites through its existing UBC page/cache path, so APFS verification restores the original bytes.
 
 ## 3. Core Boot-Arg & Diagnostic Reference
 - User-facing flags are documented in [README.md](../README.md).

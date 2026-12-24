@@ -34,6 +34,7 @@ void Config::init() {
     gConfig.edpPowerDelay = hasBootArg("-taedpdelay");
     gConfig.forceVda      = hasBootArg("-taforcevda");
     gConfig.forceIgpu        = hasBootArg("-taforceigpu");
+    gConfig.unifiedMemory    = hasBootArg("-tauma");
     gConfig.suppressGpuFatal = hasBootArg("-tasuppressgpu");
     gConfig.dumpPowerUpState = hasBootArg("-tadump");
 
@@ -61,6 +62,9 @@ void Config::init() {
     }
     if (gConfig.dumpPowerUpState) {
         SYSLOG("TurboAPU", "boot-arg -tadump: power-up probe will panic with its payload");
+    }
+    if (gConfig.unifiedMemory) {
+        SYSLOG("TurboAPU", "boot-arg -tauma: enabling the experimental unified-memory path");
     }
 }
 

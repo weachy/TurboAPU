@@ -16,6 +16,7 @@ If `./macos-samples/` is not populated, `verify-kc` and `verify-dyld` skip missi
 ## 2. On-Hardware Regression Checklist
 - **Kext Load Order**: `Lilu.kext` (>= 1.7.0) -> `TurboAPU.kext` -> `AppleALC.kext` (must load after `TurboAPU.kext`). Remove `WhateverGreen.kext`.
 - **Boot Args**: `-tadbg` for verbose logging (`-taoled` for OLED AUX backlight; `-taedpdelay` to opt in to the 250 ms embedded eDP power-on settling delay; `-taoff` to disable).
+- **Unified Memory**: `-tauma` enables the complete experimental path on Renoir-family APUs (native-small placement, hot backing cache, PTE map/release coalescing, pooled hand-back, and dynamic Metal/OpenGL budgets); there are no separate UMA tuning boot arguments. Inspect `debug.turboapu_uma` via `sysctl` for residency, pool, cache, budget, and PTE telemetry, and check the GPU's `TurboAPUUnifiedMemory` IORegistry property for activation state. See [X5000_UNIFIED_MEMORY.md](X5000_UNIFIED_MEMORY.md).
 - **IORegistry & Kernel Log Checks**:
   ```bash
   ioreg -l -w0 | grep -E "turboapu-|IOGVACodec|model"

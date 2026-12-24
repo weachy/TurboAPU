@@ -7,9 +7,11 @@
 //
 
 #include <Core/Controller.hpp>
+#include <Core/PatternMatch.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_mach.hpp>
 #include <Headers/kern_util.hpp>
+#include <Subsystems/Memory/X5000Memory.hpp>
 #include <Subsystems/UserSpace/DisplayPatches.hpp>
 #include <Subsystems/UserSpace/UserPatchEngine.hpp>
 #include <string.h>
@@ -22,6 +24,8 @@ namespace TurboAPU::Subsystems::UserSpace {
 
 namespace {
 
+namespace X5000Memory = TurboAPU::VegaGfx9::X5000Memory;
+
 mach_vm_address_t gOrgCsValidatePage  = 0;
 mach_vm_address_t gOrgCsValidateRange = 0;
 mach_vm_address_t gOrgApfsVnopVerify  = 0;
@@ -30,6 +34,7 @@ VnodeClassifier gVnodeClassifier {};
 DisplayPatches gDisplayPatches {};
 SharedCacheIdentity gSharedCacheId {};
 SubsystemStatus gStatus {"UserSpace", SubsystemHealth::Uninitialized, "none", 0, 0};
+uint32_t gUmaAppliedSiteCounts[64] {};
 
 #ifdef KERNEL
 /// APFS vnop_verify presents a file range with a data buffer, so the restore
@@ -135,18 +140,102 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
     if (gPageCache.reapplyCachedSite(tag, pageData, 4096, reinterpret_cast<uint64_t>(vp), pageOffset)) {
         return;
     }
-
-    // Once discovery of all enabled patch groups has finished, unknown pages are
-    // skipped without any name lookup or 4KB signature scan (zero steady-state cost).
     if (gPageCache.isDiscoveryCompleted()) {
         return;
     }
+
+    auto umaSitesComplete = []() {
+        if (!X5000Memory::requested()) {
+            return true;
+        }
+        size_t count = 0;
+        const auto* sites = X5000Memory::userBudgetSites(count);
+        if (count == 0) {
+            return true;
+        }
+        if (count > 64) {
+            return false;
+        }
+        for (size_t index = 0; index < count; ++index) {
+            if (sites[index].patch.required &&
+                __atomic_load_n(&gUmaAppliedSiteCounts[index], __ATOMIC_ACQUIRE) == 0U) {
+                return false;
+            }
+        }
+        return true;
+    };
+    auto updateDiscoveryCompletion = [&]() {
+        if (!gPageCache.isDiscoveryCompleted() && gDisplayPatches.allCoreCompleted() && umaSitesComplete()) {
+            gPageCache.setDiscoveryCompleted(true);
+            SYSLOG("TurboAPU", "UserPatchEngine: all core display and UMA patches completed (hits=%u, probes=%u)",
+                   gDisplayPatches.totalHits(), gVnodeClassifier.probeCount());
+        }
+    };
 
     PatchTargetKind target {};
     if (!gVnodeClassifier.classify(static_cast<vnode_t>(vp), target)) {
         return;
     }
+    if (X5000Memory::requested()) {
+        size_t umaCount = 0;
+        const auto* umaSites = X5000Memory::userBudgetSites(umaCount);
+        for (size_t index = 0; index < umaCount && index < 64; ++index) {
+            const auto& site = umaSites[index];
+            const bool sharedCache = target == PatchTargetKind::SharedCache;
+            if (site.sharedCache != sharedCache ||
+                (site.patch.pageOffset != UINT64_MAX && site.patch.pageOffset != pageOffset)) {
+                continue;
+            }
+            if (!site.patch.required ||
+                site.patch.context == nullptr ||
+                site.patch.mask == nullptr || site.patch.replace == nullptr || site.patch.contextSize == 0 ||
+                site.patch.contextSize > 4096 || site.patch.replaceSize == 0 ||
+                site.patch.replaceSize > 112 || site.patch.patchOffset > site.patch.contextSize ||
+                site.patch.replaceSize > site.patch.contextSize - site.patch.patchOffset) {
+                continue;
+            }
+            const uint8_t* hit = PatternMatch::findPattern(pageData, 4096, site.patch.context,
+                                                           site.patch.mask, site.patch.contextSize);
+            if (hit == nullptr) {
+                continue;
+            }
+            const size_t matchOffset = static_cast<size_t>(hit - pageData);
+            const uint8_t* second = PatternMatch::findPattern(pageData + matchOffset + 1,
+                                                              4096 - matchOffset - 1,
+                                                              site.patch.context, site.patch.mask,
+                                                              site.patch.contextSize);
+            if (second != nullptr) {
+                SYSLOG("TurboAPU", "UMA budget site %zu is ambiguous on page 0x%llX", index,
+                       static_cast<unsigned long long>(pageOffset));
+                continue;
+            }
+            const size_t writeOffset = matchOffset + site.patch.patchOffset;
+            if (writeOffset + site.patch.replaceSize > 4096) {
+                continue;
+            }
+            uint8_t original[112] {};
+            memcpy(original, pageData + writeOffset, site.patch.replaceSize);
+            if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) != KERN_SUCCESS) {
+                SYSLOG("TurboAPU", "UMA budget site %zu cannot enable kernel writes", index);
+                continue;
+            }
+            if (!gPageCache.recordCachedSite(tag, static_cast<uint16_t>(writeOffset), site.patch.replace,
+                                            static_cast<uint8_t>(site.patch.replaceSize), original,
+                                            reinterpret_cast<uint64_t>(vp), pageOffset)) {
+                MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
+                SYSLOG("TurboAPU", "UMA budget site %zu could not be cached", index);
+                continue;
+            }
+            memcpy(pageData + writeOffset, site.patch.replace, site.patch.replaceSize);
+            MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
+            __atomic_fetch_add(&gUmaAppliedSiteCounts[index], 1U, __ATOMIC_RELEASE);
+            X5000Memory::userBudgetSiteApplied(index);
+            SYSLOG("TurboAPU", "UMA budget site %zu patched at page 0x%llX + 0x%zX", index,
+                   static_cast<unsigned long long>(pageOffset), writeOffset);
+        }
+    }
     if (gDisplayPatches.targetCompleted(target)) {
+        updateDiscoveryCompletion();
         return;
     }
     const uint32_t patched = gDisplayPatches.scanAndPatchPage(target, tag, pageData, 4096, gPageCache,
@@ -155,12 +244,8 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
         SYSLOG("TurboAPU", "UserPatchEngine: patched target=%u hits=%u completed=%d",
                static_cast<uint32_t>(target), gDisplayPatches.totalHits(), gDisplayPatches.allCompleted() ? 1 : 0);
         gDisplayPatches.logRuleState(target == PatchTargetKind::SharedCache ? "sharedcache" : "gldriver");
-        if (gDisplayPatches.allCoreCompleted()) {
-            gPageCache.setDiscoveryCompleted(true);
-            SYSLOG("TurboAPU", "UserPatchEngine: all core display patches completed (hits=%u, probes=%u)",
-                   gDisplayPatches.totalHits(), gVnodeClassifier.probeCount());
-        }
     }
+    updateDiscoveryCompletion();
 }
 
 void wrapCsValidatePage(void* vp, void* pager, uint64_t offset, const void* data,
@@ -310,6 +395,9 @@ void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
     const auto flags = computeUserPatchFlags(Config::current());
     gPageCache.init();
     gPageCache.clear();
+    for (auto& count : gUmaAppliedSiteCounts) {
+        __atomic_store_n(&count, 0, __ATOMIC_RELEASE);
+    }
     gVnodeClassifier.init();
     gVnodeClassifier.reset();
     gSharedCacheId.reset();
