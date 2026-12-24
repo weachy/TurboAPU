@@ -258,6 +258,7 @@ uint32_t wrapPowerUp(void* self) {
         gMessageAccelerator(self, 0x1BU, nullptr, nullptr, nullptr);
     }
     AudioDcn::onControllerPowerUp();
+    Backlight::onControllerPowerUp();
     return ret;
 }
 

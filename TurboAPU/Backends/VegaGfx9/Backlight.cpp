@@ -53,6 +53,7 @@ bool gIsDcn10                        = false;
 bool gAuxOledMode                    = false;
 bool gFormatPatched                  = false;
 bool gWasAsleep                      = false;
+bool gWasLidClosed                   = false;
 uint32_t gPanelFamOffset             = 0;
 
 uint32_t resolvePanelFamilyOffset(mach_vm_address_t setDispAddr) {
@@ -82,7 +83,9 @@ uint64_t bootMs() {
     return ns / 1000000ULL;
 }
 uint32_t gWakeRestoreStage           = 0;
+uint32_t gPowerUpCount               = 0;
 IONotifier* gDisplayNotifier         = nullptr;
+IONotifier* gPmInterest              = nullptr;
 thread_call_t gWakeRestoreCall       = nullptr;
 SetBacklightPwmFn gFnSetPwm          = nullptr;
 SetBacklightNitsFn gFnSetNits        = nullptr;
@@ -473,6 +476,37 @@ public:
 
 OSDefineMetaClassAndStructors(TurboAPUBacklightPM, IOService)
 
+bool hasEmbeddedTarget() {
+    return gEmbeddedLink != nullptr || (gIsDcn10 && gPanelCntl != nullptr);
+}
+
+void triggerWakeBacklightRestore() {
+    if (!gBacklightActive || !hasEmbeddedTarget() || gCurLevel == 0U || gMaxLevel == 0U) {
+        return;
+    }
+    gWakeRestoreStage = 0U;
+    scheduleWakeRestore(1500U);
+}
+
+IOReturn pmInterestHandler(void* target, void* refCon, UInt32 messageType, IOService* provider, void* messageArgument,
+                           vm_size_t argSize) {
+    (void)target;
+    (void)refCon;
+    (void)provider;
+    (void)argSize;
+    if (messageType == kIOPMMessageClamshellStateChange) {
+        const uintptr_t bits = reinterpret_cast<uintptr_t>(messageArgument);
+        const bool lidClosed = (bits & kClamshellStateBit) != 0U;
+        if (lidClosed) {
+            gWasLidClosed = true;
+        } else if (gWasLidClosed) {
+            gWasLidClosed = false;
+            triggerWakeBacklightRestore();
+        }
+    }
+    return kIOReturnSuccess;
+}
+
 IOReturn TurboAPUBacklightPM::setPowerState(unsigned long powerStateOrdinal, IOService* whatDevice) {
     (void)whatDevice;
     if (powerStateOrdinal == 0) {
@@ -482,9 +516,9 @@ IOReturn TurboAPUBacklightPM::setPowerState(unsigned long powerStateOrdinal, IOS
     if (gWasAsleep) {
         gWasAsleep = false;
         int noFullWake = 0;
-        if (!PE_parse_boot_argn("-tanofullwake", &noFullWake, sizeof(noFullWake))) {
+        if (hasEmbeddedTarget() && !PE_parse_boot_argn("-tanofullwake", &noFullWake, sizeof(noFullWake))) {
             if (auto* rootDomain = IOService::getPMRootDomain()) {
-                auto* clamshell = OSDynamicCast(OSBoolean, rootDomain->getProperty("AppleClamshellState"));
+                auto* clamshell  = OSDynamicCast(OSBoolean, rootDomain->getProperty("AppleClamshellState"));
                 auto* wakeReason = OSDynamicCast(OSString, rootDomain->getProperty("Wake Reason"));
                 const bool lidClosed = (clamshell == kOSBooleanTrue);
                 const bool hasReason = (wakeReason != nullptr && wakeReason->getLength() > 0U);
@@ -494,10 +528,7 @@ IOReturn TurboAPUBacklightPM::setPowerState(unsigned long powerStateOrdinal, IOS
                 }
             }
         }
-        if (gCurLevel > 0U && gMaxLevel > 0U) {
-            gWakeRestoreStage = 0U;
-            scheduleWakeRestore(1500U);
-        }
+        triggerWakeBacklightRestore();
     }
     return kIOPMAckImplied;
 }
@@ -523,6 +554,9 @@ void registerPmObserver() {
         pm->PMstop();
         pm->release();
         return;
+    }
+    if (gPmInterest == nullptr) {
+        gPmInterest = rootDomain->registerInterest(gIOGeneralInterest, pmInterestHandler, nullptr, nullptr);
     }
     gPmObserver = pm;
 }
@@ -664,6 +698,13 @@ void Backlight::processAppleMccsControl(KernelPatcher& patcher, size_t id, mach_
                                 reinterpret_cast<mach_vm_address_t>(returnZeroProbe), unused1, slide, size);
     PatchUtils::routeSymbolSafe(patcher, id, "__ZN21AppleMCCSControlCello5probeEP9IOServicePi",
                                 reinterpret_cast<mach_vm_address_t>(returnZeroProbe), unused2, slide, size);
+}
+
+void Backlight::onControllerPowerUp() {
+    if (__atomic_fetch_add(&gPowerUpCount, 1U, __ATOMIC_RELAXED) == 0U) {
+        return;
+    }
+    triggerWakeBacklightRestore();
 }
 
 bool Backlight::hasEmbeddedPanel() {

@@ -61,6 +61,7 @@ public:
     static void processAppleBacklight(KernelPatcher& patcher, KernelPatcher::KextInfo* kext, size_t id,
                                       mach_vm_address_t slide, size_t size);
     static void processAppleMccsControl(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size);
+    static void onControllerPowerUp();
     static bool hasEmbeddedPanel();
     static void* embeddedLink();
 };
