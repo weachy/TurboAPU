@@ -31,21 +31,27 @@ jobs:
       - name: Run hygiene audit and unit tests
         run: make audit test
 
-      - name: Build Release kext
-        run: make release
-
-      - name: Package Release archive
+      - name: Build Debug and Release kexts
         run: |
-          mkdir -p dist
-          cp README.md dist/
-          cp -R build/Release/TurboAPU.kext dist/
-          if [ -d build/Release/TurboAPU.kext.dSYM ]; then
-            cp -R build/Release/TurboAPU.kext.dSYM dist/
-          fi
-          (cd dist && zip -r "../TurboAPU-${GITHUB_REF_NAME}-Release.zip" .)
+          make debug
+          make release
+
+      - name: Package Debug and Release archives
+        run: |
+          PKG_VER="${GITHUB_REF_NAME#v}"
+          echo "PKG_VER=${PKG_VER}" >> "$GITHUB_ENV"
+          mkdir -p dist/debug dist/release
+          cp README.md dist/debug/
+          cp -R build/Debug/TurboAPU.kext dist/debug/
+          (cd dist/debug && zip -r "../../TurboAPU-${PKG_VER}-DEBUG.zip" TurboAPU.kext README.md)
+          cp README.md dist/release/
+          cp -R build/Release/TurboAPU.kext dist/release/
+          (cd dist/release && zip -r "../../TurboAPU-${PKG_VER}-RELEASE.zip" TurboAPU.kext README.md)
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: TurboAPU-${{ github.ref_name }}-Release.zip
+          files: |
+            TurboAPU-${{ env.PKG_VER }}-DEBUG.zip
+            TurboAPU-${{ env.PKG_VER }}-RELEASE.zip
           generate_release_notes: true
