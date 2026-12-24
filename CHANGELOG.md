@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [0.7.4] - Unreleased
 
 ### Fixed
+- Preserved active VCN2 ring mask across `stopQueue()` during GPU reset to prevent skipped resets and `WindowServer` watchdog panics, while guarding against empty resets (`combined == 0`), concurrent `gReplayActiveMask` races, and non-APU `vcnEngine` access on dual-GPU systems (`VcnMediaController`).
 - Fixed internal panel brightness restoration after clamshell lid-open and controller wake/power-up by listening to `gIOGeneralInterest` clamshell events and triggering `Backlight::onControllerPowerUp()` (`Backlight`, `DisplayX6000`).
 - Deferred RLC golden-settings MMIO (`0x2198` / `0x219C`) out of subsequent `AMDGFX9Hardware::initHWInfo()` calls (wake `powerUpHW`) to a kernel `thread_call` (2.5 s initial delay, up to 3 retries after verifying PCI D0) to avoid post-wake spinlock timeout panics on Picasso (`0x15D8`) laptops.
 

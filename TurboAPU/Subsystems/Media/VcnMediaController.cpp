@@ -102,6 +102,7 @@ ClearVmFaultFn gFnClearVmFault {nullptr};
 void* gVcnHwObj {nullptr};
 void* gVcn2EngineObj {nullptr};
 bool gEngineResetting {false};
+bool gGroupResetting {false};
 uint32_t gReplayActiveMask {0U};
 
 uint32_t gMmhubMmioApplied {0U};
@@ -530,6 +531,9 @@ bool wrapEngineReset(void* engine, uint32_t ring, uint32_t* mask) {
             combined |= affected;
         }
     }
+    if (ok && combined == 0U) {
+        ok = false;
+    }
 
     if (ok && hasFault && gFnClearVmFault != nullptr) {
         VmFaultInfo current {};
@@ -574,14 +578,20 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
         return orgFn != nullptr ? orgFn(self) : 0U;
     }
 
-    void* hw = *reinterpret_cast<void**>(channelBase + kAccelHwOffset);
+    void* hw        = *reinterpret_cast<void**>(channelBase + kAccelHwOffset);
+    void* vcnEngine = hw != nullptr ? *reinterpret_cast<void**>(reinterpret_cast<uintptr_t>(hw) + kHwEngineVcn0Offset) : nullptr;
+    void* apuEngine = __atomic_load_n(&gVcn2EngineObj, __ATOMIC_ACQUIRE);
+    if (vcnEngine == nullptr || (apuEngine != nullptr && vcnEngine != apuEngine)) {
+        DBGLOG("TurboAPU", "VCN: resetHardwareAndReplay ch=%u skipped (vcnEngine=%p apu=%p hw=%p)",
+               chType, vcnEngine, apuEngine, hw);
+        return orgFn != nullptr ? orgFn(self) : 0U;
+    }
+
+    if (__atomic_exchange_n(&gGroupResetting, true, __ATOMIC_ACQUIRE)) {
+        return orgFn != nullptr ? orgFn(self) : 0U;
+    }
     if (hw != nullptr) {
         __atomic_store_n(&gVcnHwObj, hw, __ATOMIC_RELEASE);
-    }
-    void* vcnEngine = hw != nullptr ? *reinterpret_cast<void**>(reinterpret_cast<uintptr_t>(hw) + kHwEngineVcn0Offset) : nullptr;
-    if (vcnEngine == nullptr) {
-        DBGLOG("TurboAPU", "VCN: resetHardwareAndReplay ch=%u missing vcnEngine (hw=%p)", chType, hw);
-        return orgFn != nullptr ? orgFn(self) : 0U;
     }
 
     const auto engBase   = reinterpret_cast<uintptr_t>(vcnEngine);
@@ -634,6 +644,7 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
     __atomic_fetch_add(&gGroupResets, 1U, __ATOMIC_RELAXED);
     DBGLOG("TurboAPU", "VCN: companion group reset completed (ch=%u dec=%d enc=%d jpeg=%d mask=0x%x)",
            chType, hadDec ? 1 : 0, hadEnc ? 1 : 0, hadJpeg ? 1 : 0, outMask);
+    __atomic_store_n(&gGroupResetting, false, __ATOMIC_RELEASE);
     return outMask;
 }
 
