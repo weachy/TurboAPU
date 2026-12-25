@@ -8,7 +8,7 @@
 
 #include <Backends/VegaGfx9/AccelX5000.hpp>
 #include <Backends/VegaGfx9/DcnDisplayX5000.hpp>
-#include <Backends/VegaGfx9/FirmwareStore.hpp>
+#include <Firmware/FirmwareStore.hpp>
 #include <Backends/VegaGfx9/HwLibsPatcher.hpp>
 #include <Backends/VegaGfx9/HwLibsTables.hpp>
 #include <Backends/VegaGfx9/X5000MemoryFallback.hpp>

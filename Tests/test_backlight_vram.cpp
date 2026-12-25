@@ -7,7 +7,7 @@
 //
 
 #include <Backends/VegaGfx9/AtomVramPsp.hpp>
-#include <Backends/VegaGfx9/Backlight.hpp>
+#include <Subsystems/Display/Backlight.hpp>
 #include <Backends/VegaGfx9/DriverMatch.hpp>
 #include <cassert>
 #include <cstdio>

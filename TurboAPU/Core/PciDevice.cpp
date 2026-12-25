@@ -99,7 +99,7 @@ bool PciDevice::probe() {
     return true;
 }
 
-bool PciDevice::mapMmio() {
+bool PciDevice::mapMmio(uint32_t fbOffsetReg) {
     if (isMmioReady()) {
         return true;
     }
@@ -118,7 +118,7 @@ bool PciDevice::mapMmio() {
         unmapMmio();
         return false;
     }
-    const uint32_t rawFbOff = readReg32(0x2000U + 0x096BU);
+    const uint32_t rawFbOff = readReg32(fbOffsetReg);
     if (rawFbOff != 0xFFFFFFFFU) {
         cachedFbOffset = static_cast<uint64_t>(rawFbOff & 0xFFFFFFU) << 24U;
     }
@@ -170,21 +170,21 @@ void PciDevice::writeReg32(uint32_t regIndex, uint32_t value) const {
     mmioPtr[regIndex] = value;
 }
 
-uint64_t PciDevice::readFramebufferOffset() const {
+uint64_t PciDevice::readFramebufferOffset(uint32_t fbOffsetReg) const {
     if (cachedFbOffset != 0) {
         return cachedFbOffset;
     }
-    // GC_BASE_0 (0x2000) + MC_VM_FB_OFFSET (0x096B)
-    const uint32_t raw = readReg32(0x2000U + 0x096BU);
+    // Defaults to Vega GC_BASE_0 (0x2000) + MC_VM_FB_OFFSET (0x096B)
+    const uint32_t raw = readReg32(fbOffsetReg);
     if (raw == 0xFFFFFFFFU) {
         return 0;
     }
     return static_cast<uint64_t>(raw & 0xFFFFFFU) << 24U;
 }
 
-uint8_t PciDevice::readDevRevision() const {
-    // NBIO_BASE_2 + RCC_DEV0_EPF0_STRAP0 (0x0D2F)
-    const uint32_t raw = readReg32(0x0D2FU);
+uint8_t PciDevice::readDevRevision(uint32_t strapReg) const {
+    // Defaults to Vega NBIO_BASE_2 + RCC_DEV0_EPF0_STRAP0 (0x0D2F)
+    const uint32_t raw = readReg32(strapReg);
     if (raw == 0xFFFFFFFFU) {
         return 0;
     }

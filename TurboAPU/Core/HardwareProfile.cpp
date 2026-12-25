@@ -61,12 +61,21 @@ HardwareProfile lookupApuProfile(uint16_t deviceId, uint8_t pciRevision) {
 
         // Reserved RDNA 2 APUs (architecture extension point)
         case 0x1681:
+        case 0x164D:
             return {deviceId, ApuFamily::Rembrandt, ApuArchitecture::Rdna2Gfx103, DcnVersion::Dcn31, VcnVersion::Vcn31,
                     "Rembrandt", false, false};
 
         case 0x1506:
             return {deviceId, ApuFamily::Mendocino, ApuArchitecture::Rdna2Gfx103, DcnVersion::Dcn31, VcnVersion::Vcn31,
                     "Mendocino", false, false};
+
+        case 0x164E:
+            return {deviceId, ApuFamily::Raphael, ApuArchitecture::Rdna2Gfx103, DcnVersion::Dcn31, VcnVersion::Vcn31,
+                    "Raphael", false, false};
+
+        case 0x13C0:
+            return {deviceId, ApuFamily::GraniteRidge, ApuArchitecture::Rdna2Gfx103, DcnVersion::Dcn31, VcnVersion::Vcn31,
+                    "GraniteRidge", false, false};
 
         case 0x163F:
             return {deviceId, ApuFamily::VanGogh, ApuArchitecture::Rdna2Gfx103, DcnVersion::Dcn31, VcnVersion::Vcn31,
@@ -193,11 +202,22 @@ constexpr ApuBrandingEntry kRenoirFamilyBranding[] = {
 // RDNA2 / GFX10.3 APU branding tables (reserved architecture extension point).
 constexpr ApuBrandingEntry kRembrandtBranding[] = {
     {0x1681, 0x00, 0, "Radeon", "680M"},
+    {0x164D, 0x00, 0, "Radeon", "Graphics"},
     {0, 0, 0, "Radeon", "Graphics"},
 };
 
 constexpr ApuBrandingEntry kMendocinoBranding[] = {
     {0x1506, 0x00, 0, "Radeon", "610M"},
+    {0, 0, 0, "Radeon", "Graphics"},
+};
+
+constexpr ApuBrandingEntry kRaphaelBranding[] = {
+    {0x164E, 0x00, 0, "Radeon", "610M"},
+    {0, 0, 0, "Radeon", "Graphics"},
+};
+
+constexpr ApuBrandingEntry kGraniteRidgeBranding[] = {
+    {0x13C0, 0x00, 0, "Radeon", "Graphics"},
     {0, 0, 0, "Radeon", "Graphics"},
 };
 
@@ -225,6 +245,10 @@ const ApuBrandingEntry* lookupApuBrandingTable(ApuFamily family) {
             return kRembrandtBranding;
         case ApuFamily::Mendocino:
             return kMendocinoBranding;
+        case ApuFamily::Raphael:
+            return kRaphaelBranding;
+        case ApuFamily::GraniteRidge:
+            return kGraniteRidgeBranding;
         case ApuFamily::VanGogh:
             return kVanGoghBranding;
         default:
@@ -251,7 +275,9 @@ const char* lookupApuMarketingName(uint16_t deviceId, uint8_t pciRevision, uint8
         case ApuFamily::Rembrandt:
             return "AMD Radeon 680M";
         case ApuFamily::Mendocino:
+        case ApuFamily::Raphael:
             return "AMD Radeon 610M";
+        case ApuFamily::GraniteRidge:
         case ApuFamily::VanGogh:
             return "AMD Radeon Graphics";
         default:

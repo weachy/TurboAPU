@@ -6,11 +6,11 @@
 //  SPDX-License-Identifier: BSD-3-Clause
 //
 
-#include <Backends/VegaGfx9/DisplayTopology.hpp>
+#include <Subsystems/Display/DisplayTopology.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_util.hpp>
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 namespace {
 
@@ -47,4 +47,4 @@ void DisplayTopology::processFramebuffer(KernelPatcher& patcher, size_t id, mach
                                 false);
 }
 
-} // namespace TurboAPU::VegaGfx9
+} // namespace TurboAPU::Subsystems::Display

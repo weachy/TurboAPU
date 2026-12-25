@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Firmware {
 
 enum class FirmwareRole : uint8_t {
     GpuInfo = 0,
@@ -27,6 +27,7 @@ enum class FirmwareRole : uint8_t {
     Vcn,
     Asd,
     Ta,
+    Toc,
 };
 
 struct FirmwareSet {
@@ -44,4 +45,10 @@ public:
     static size_t embeddedCount();
 };
 
+} // namespace TurboAPU::Firmware
+
+namespace TurboAPU::VegaGfx9 {
+using Firmware::FirmwareRole;
+using Firmware::FirmwareSet;
+using Firmware::FirmwareStore;
 } // namespace TurboAPU::VegaGfx9

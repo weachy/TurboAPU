@@ -29,6 +29,8 @@ enum class ApuFamily : uint8_t {
     Barcelo,
     Rembrandt,
     Mendocino,
+    Raphael,
+    GraniteRidge,
     VanGogh,
 };
 

@@ -9,6 +9,7 @@
 #pragma once
 
 #include <Core/Config.hpp>
+#include <Core/HardwareProfile.hpp>
 #include <Core/ISubsystem.hpp>
 #include <stddef.h>
 #include <stdint.h>
@@ -146,14 +147,14 @@ inline bool isDyldSharedCachePath(const char* path) {
 }
 
 /**
- * Matches Apple's AMDRadeonX5000GLDriver bundle binary for OpenGL Dual-Source
- * blending and shader-engine topology patching.
+ * Matches Apple's architecture-specific GLDriver bundle binary for OpenGL
+ * Dual-Source blending and shader-engine topology patching.
  */
-inline bool isGlDriverPath(const char* path) {
+inline bool isGlDriverPath(const char* path, ApuArchitecture arch = ApuArchitecture::VegaGfx9) {
     if (path == nullptr) {
         return false;
     }
-    const char needle[] = "AMDRadeonX5000GLDriver";
+    const char* needle = (arch == ApuArchitecture::Rdna2Gfx103) ? "AMDRadeonX6000GLDriver" : "AMDRadeonX5000GLDriver";
     for (const char* p = path; *p != '\0'; ++p) {
         size_t i = 0;
         while (needle[i] != '\0' && p[i] == needle[i]) {
@@ -510,6 +511,7 @@ public:
         glDriver         = nullptr;
         rejectedCount    = 0;
         nameProbes       = 0;
+        targetArch       = static_cast<uint8_t>(ApuArchitecture::VegaGfx9);
         for (size_t i = 0; i < kSharedCacheCapacity; ++i) {
             sharedCaches[i] = nullptr;
         }
@@ -519,6 +521,10 @@ public:
         if (lock != nullptr) {
             IOSimpleLockUnlock(lock);
         }
+    }
+
+    void setTargetArchitecture(ApuArchitecture arch) {
+        __atomic_store_n(&targetArch, static_cast<uint8_t>(arch), __ATOMIC_RELEASE);
     }
 
     /// True when `vp` belongs to a patch target; `kind` is set accordingly.
@@ -546,7 +552,8 @@ public:
             return false;
         }
         const bool isCache = isDyldSharedCachePath(name);
-        const bool isGl    = !isCache && isGlDriverPath(name);
+        const auto arch    = static_cast<ApuArchitecture>(__atomic_load_n(&targetArch, __ATOMIC_ACQUIRE));
+        const bool isGl    = !isCache && isGlDriverPath(name, arch);
         vnode_putname(name);
         __atomic_fetch_add(&nameProbes, 1, __ATOMIC_RELAXED);
 
@@ -620,6 +627,7 @@ private:
     vnode_t rejected[kRejectedCapacity] {};
     size_t rejectedCount {0};
     uint32_t nameProbes {0};
+    uint8_t targetArch {static_cast<uint8_t>(ApuArchitecture::VegaGfx9)};
     IOSimpleLock* lock {nullptr};
 };
 

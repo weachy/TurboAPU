@@ -57,8 +57,18 @@ const PatchVariantSpec* selectVariant(const PatchRuleSpec& spec, uint32_t darwin
 
 void DisplayPatches::reset(const UserPatchFlags& flags, uint32_t darwinMajor, const MetalTopologyParams& metalParams,
                            const GlBlendCapabilityParams& glParams) {
-    resetFromSpecs(kGfx9PatchRules, sizeof(kGfx9PatchRules) / sizeof(kGfx9PatchRules[0]), flags, darwinMajor,
-                   metalParams, glParams);
+    resetForArchitecture(ApuArchitecture::VegaGfx9, flags, darwinMajor, metalParams, glParams);
+}
+
+void DisplayPatches::resetForArchitecture(ApuArchitecture arch, const UserPatchFlags& flags, uint32_t darwinMajor,
+                                          const MetalTopologyParams& metalParams,
+                                          const GlBlendCapabilityParams& glParams) {
+    if (arch == ApuArchitecture::VegaGfx9) {
+        resetFromSpecs(kGfx9PatchRules, sizeof(kGfx9PatchRules) / sizeof(kGfx9PatchRules[0]), flags, darwinMajor,
+                       metalParams, glParams);
+        return;
+    }
+    resetFromSpecs(nullptr, 0, flags, darwinMajor, metalParams, glParams);
 }
 
 void DisplayPatches::resetFromSpecs(const PatchRuleSpec* specs, size_t specCount, const UserPatchFlags& flags,
@@ -107,27 +117,33 @@ void DisplayPatches::resetFromSpecs(const PatchRuleSpec* specs, size_t specCount
 
 uint32_t DisplayPatches::scanAndPatchPage(PatchTargetKind target, uint64_t pageTag, uint8_t* pageData, size_t pageSize,
                                           PagePatchCache& cache, uint64_t vnodeKey, uint64_t filePageOffset) {
-    if (pageData == nullptr || pageSize == 0) {
+    return scanAndPatchSpan(target, pageData, pageSize, cache, vnodeKey, filePageOffset, pageTag);
+}
+
+uint32_t DisplayPatches::scanAndPatchSpan(PatchTargetKind target, uint8_t* data, size_t size, PagePatchCache& cache,
+                                          uint64_t vnodeKey, uint64_t baseFileOffset, uint64_t singlePageTag) {
+    if (data == nullptr || size == 0) {
         return 0;
     }
 
-    uint32_t appliedThisPage = 0;
+    constexpr size_t kPageSize = 4096U;
+    uint32_t appliedCount = 0;
     for (size_t r = 0; r < ruleCount; ++r) {
         auto& rule = rules[r];
         if (rule.target != target || rule.completed() || rule.pattern == nullptr) {
             continue;
         }
         size_t searchPos = 0;
-        while (!rule.completed() && searchPos + rule.patternLen <= pageSize) {
+        while (!rule.completed() && searchPos + rule.patternLen <= size) {
             const uint8_t* hit =
-                PatternMatch::findAnchored(pageData + searchPos, pageSize - searchPos, rule.pattern, rule.mask,
+                PatternMatch::findAnchored(data + searchPos, size - searchPos, rule.pattern, rule.mask,
                                            rule.patternLen, rule.anchorOffset);
             if (hit == nullptr) {
                 break;
             }
-            const size_t matchOff = static_cast<size_t>(hit - pageData);
+            const size_t matchOff = static_cast<size_t>(hit - data);
             const size_t writeOff = matchOff + rule.patchOffset;
-            if (writeOff + rule.patchLen > pageSize) {
+            if (writeOff + rule.patchLen > size) {
                 break;
             }
 
@@ -135,7 +151,7 @@ uint32_t DisplayPatches::scanAndPatchPage(PatchTargetKind target, uint64_t pageT
             const bool canCapture = rule.patchLen <= sizeof(original);
             if (canCapture) {
                 for (uint8_t i = 0; i < rule.patchLen; ++i) {
-                    original[i] = pageData[writeOff + i];
+                    original[i] = data[writeOff + i];
                 }
             }
 
@@ -144,21 +160,36 @@ uint32_t DisplayPatches::scanAndPatchPage(PatchTargetKind target, uint64_t pageT
             MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock);
 #endif
             for (uint8_t i = 0; i < rule.patchLen; ++i) {
-                pageData[writeOff + i] = patchSrc[i];
+                data[writeOff + i] = patchSrc[i];
             }
 #ifdef KERNEL
             MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
 #endif
             if (canCapture) {
-                cache.recordCachedSite(pageTag, static_cast<uint16_t>(writeOff), patchSrc, rule.patchLen, original,
-                                       vnodeKey, filePageOffset);
+                size_t curOff   = writeOff;
+                size_t patchPos = 0;
+                while (patchPos < rule.patchLen) {
+                    const size_t pageIdx      = curOff / kPageSize;
+                    const size_t inPageOff    = curOff % kPageSize;
+                    const size_t remaining    = rule.patchLen - patchPos;
+                    const size_t roomInPage   = kPageSize - inPageOff;
+                    const size_t chunkLen     = remaining < roomInPage ? remaining : roomInPage;
+                    const uint64_t pageFileOff = baseFileOffset + static_cast<uint64_t>(pageIdx) * kPageSize;
+                    const uint64_t tag = (size <= kPageSize && singlePageTag != 0)
+                                             ? singlePageTag
+                                             : PagePatchCache::makePageTag(vnodeKey, pageFileOff);
+                    cache.recordCachedSite(tag, static_cast<uint16_t>(inPageOff), patchSrc + patchPos,
+                                           static_cast<uint8_t>(chunkLen), original + patchPos, vnodeKey, pageFileOff);
+                    curOff += chunkLen;
+                    patchPos += chunkLen;
+                }
             }
             ++rule.hits;
-            ++appliedThisPage;
+            ++appliedCount;
             searchPos = matchOff + rule.patternLen;
         }
     }
-    return appliedThisPage;
+    return appliedCount;
 }
 
 bool DisplayPatches::allCompleted() const {

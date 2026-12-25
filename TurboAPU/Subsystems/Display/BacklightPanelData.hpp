@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 /**
  * ApplePanel maximum PWM ceilings observed in AppleBacklight.kext Info.plist
@@ -37,4 +37,10 @@ inline void buildBrightnessCurve(uint16_t maxPwm, uint8_t out[36]) {
     }
 }
 
+} // namespace TurboAPU::Subsystems::Display
+
+namespace TurboAPU::VegaGfx9 {
+using Subsystems::Display::buildBrightnessCurve;
+using Subsystems::Display::kPanelSpecs;
+using Subsystems::Display::PanelCurveSpec;
 } // namespace TurboAPU::VegaGfx9

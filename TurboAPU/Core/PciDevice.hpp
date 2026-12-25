@@ -22,6 +22,7 @@ public:
 
     bool hasIgpu() const { return igpuEntry != nullptr; }
     IORegistryEntry* igpu() const { return igpuEntry; }
+    IOPCIDevice* pciDevice() const { return pciDev; }
     IORegistryEntry* audioHda() const { return audioEntry; }
 
     uint16_t vendorId() const { return igpuVendorId; }
@@ -39,15 +40,15 @@ public:
     uint16_t externalNvidiaDeviceId() const { return extNvidiaDevId; }
     ExternalDgpuKind externalDgpuKind() const;
 
-    bool mapMmio();
+    bool mapMmio(uint32_t fbOffsetReg = 0x2000U + 0x096BU);
     void unmapMmio();
     bool isMmioReady() const { return mmioPtr != nullptr && mmioMap != nullptr; }
     bool isInD0() const;
 
     uint32_t readReg32(uint32_t regIndex) const;
     void writeReg32(uint32_t regIndex, uint32_t value) const;
-    uint64_t readFramebufferOffset() const;
-    uint8_t readDevRevision() const;
+    uint64_t readFramebufferOffset(uint32_t fbOffsetReg = 0x2000U + 0x096BU) const;
+    uint8_t readDevRevision(uint32_t strapReg = 0x0D2FU) const;
 
     void publishDiagnostics(const HardwareProfile& profile, const char* status) const;
 

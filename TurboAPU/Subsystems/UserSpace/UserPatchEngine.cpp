@@ -302,8 +302,24 @@ boolean_t wrapCsValidateRange(void* vp, void* pager, uint64_t offset, const void
     }
     if (res != 0 && (tainted == nullptr || *tainted == 0) && data != nullptr && size >= 4096) {
         auto* base = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(data));
-        for (uint64_t off = 0; off + 4096 <= size; off += 4096) {
+        const uint64_t alignedSize = size & ~4095ULL;
+        for (uint64_t off = 0; off + 4096 <= alignedSize; off += 4096) {
             handleValidatedPage(vp, offset + off, base + off);
+        }
+        if (alignedSize >= 8192 && vp != nullptr && !gPageCache.isDiscoveryCompleted()) {
+            PatchTargetKind target {};
+            if (gVnodeClassifier.classify(static_cast<vnode_t>(vp), target) &&
+                !gDisplayPatches.targetCompleted(target)) {
+                const uint32_t patched = gDisplayPatches.scanAndPatchSpan(
+                    target, base, static_cast<size_t>(alignedSize), gPageCache, reinterpret_cast<uint64_t>(vp), offset);
+                if (patched > 0) {
+                    SYSLOG("TurboAPU", "UserPatchEngine: cross-page patched target=%u hits=%u completed=%d",
+                           static_cast<uint32_t>(target), gDisplayPatches.totalHits(),
+                           gDisplayPatches.allCompleted() ? 1 : 0);
+                    gDisplayPatches.logRuleState(target == PatchTargetKind::SharedCache ? "sharedcache-span"
+                                                                                        : "gldriver-span");
+                }
+            }
         }
     }
     return res;
@@ -408,14 +424,18 @@ void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
     gSharedCacheId.reset();
     MetalTopologyParams metalParams {};
     const auto& prof = Controller::singleton().profile();
-    if (prof.dcn == DcnVersion::Dcn21) {
-        metalParams.addrLibCs2 = 0x0DU;
-    } else if (prof.family == ApuFamily::Raven2) {
-        metalParams.addrLibCs2 = 0x01U;
-    } else {
-        metalParams.addrLibCs2 = 0x03U;
+    gVnodeClassifier.setTargetArchitecture(prof.architecture);
+    if (prof.architecture == ApuArchitecture::VegaGfx9) {
+        if (prof.dcn == DcnVersion::Dcn21) {
+            metalParams.addrLibCs2 = 0x0DU;
+        } else if (prof.family == ApuFamily::Raven2) {
+            metalParams.addrLibCs2 = 0x01U;
+        } else {
+            metalParams.addrLibCs2 = 0x03U;
+        }
     }
-    gDisplayPatches.reset(flags, static_cast<uint32_t>(getKernelVersion()), metalParams);
+    gDisplayPatches.resetForArchitecture(prof.architecture, flags, static_cast<uint32_t>(getKernelVersion()),
+                                         metalParams);
 
 #ifdef KERNEL
     gCsPagePool.init();

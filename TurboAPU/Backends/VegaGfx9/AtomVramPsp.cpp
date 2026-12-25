@@ -7,7 +7,7 @@
 //
 
 #include <Backends/VegaGfx9/AtomVramPsp.hpp>
-#include <Backends/VegaGfx9/FirmwareStore.hpp>
+#include <Firmware/FirmwareStore.hpp>
 #include <Core/Controller.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_iokit.hpp>

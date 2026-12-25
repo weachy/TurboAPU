@@ -15,7 +15,7 @@
 #include <Headers/kern_patcher.hpp>
 #endif
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 enum class BacklightMode : uint8_t {
     None = 0,
@@ -55,6 +55,8 @@ inline constexpr uint32_t clampBrightnessLevel(uint32_t level, uint32_t minLevel
 #ifdef KERNEL
 class Backlight {
 public:
+    using TimingRecorderFn = void (*)(const char*);
+    static void setTimingRecorder(TimingRecorderFn fn);
     static void init();
     static void processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size,
                                    const HardwareProfile& profile);
@@ -67,4 +69,13 @@ public:
 };
 #endif
 
+} // namespace TurboAPU::Subsystems::Display
+
+namespace TurboAPU::VegaGfx9 {
+using Subsystems::Display::BacklightMode;
+using Subsystems::Display::clampBrightnessLevel;
+using Subsystems::Display::selectBacklightMode;
+#ifdef KERNEL
+using Subsystems::Display::Backlight;
+#endif
 } // namespace TurboAPU::VegaGfx9

@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <Backends/VegaGfx9/FirmwareStore.hpp>
+#include <Firmware/FirmwareStore.hpp>
 #include <Core/HardwareProfile.hpp>
 #include <Core/ISubsystem.hpp>
 #include <stdint.h>

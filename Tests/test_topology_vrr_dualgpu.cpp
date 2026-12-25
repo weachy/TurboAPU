@@ -7,7 +7,7 @@
 //
 
 #include <Backends/VegaGfx9/DisplayPipeVrr.hpp>
-#include <Backends/VegaGfx9/DisplayTopology.hpp>
+#include <Subsystems/Display/DisplayTopology.hpp>
 #include <Core/HardwareProfile.hpp>
 #include <cassert>
 #include <cstdio>

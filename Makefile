@@ -19,7 +19,7 @@ test: gen-patches
 	./build/Tests/test_hardware_profile
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_pattern_match.cpp -o build/Tests/test_pattern_match
 	./build/Tests/test_pattern_match
-	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_vega_regs.cpp TurboAPU/Core/HardwareProfile.cpp TurboAPU/Backends/VegaGfx9/FirmwareStore.cpp -o build/Tests/test_vega_regs
+	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_vega_regs.cpp TurboAPU/Core/HardwareProfile.cpp TurboAPU/Firmware/FirmwareStore.cpp -o build/Tests/test_vega_regs
 	./build/Tests/test_vega_regs
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_backlight_vram.cpp TurboAPU/Core/HardwareProfile.cpp -o build/Tests/test_backlight_vram
 	./build/Tests/test_backlight_vram

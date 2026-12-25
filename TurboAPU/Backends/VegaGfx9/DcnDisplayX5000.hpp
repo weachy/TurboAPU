@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <Backends/VegaGfx9/Backlight.hpp>
+#include <Subsystems/Display/Backlight.hpp>
 #include <Backends/VegaGfx9/DcnSurfaceAbi.hpp>
 #include <Core/Config.hpp>
 #include <Core/Controller.hpp>

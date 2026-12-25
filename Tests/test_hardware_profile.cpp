@@ -94,9 +94,25 @@ int main() {
         assert(rembrandt.architecture == ApuArchitecture::Rdna2Gfx103);
         assert(!rembrandt.supported);
 
+        auto rembrandtAlt = lookupApuProfile(0x164D, 0x00);
+        assert(rembrandtAlt.family == ApuFamily::Rembrandt);
+        assert(rembrandtAlt.architecture == ApuArchitecture::Rdna2Gfx103);
+        assert(!rembrandtAlt.supported);
+
         auto mendocino = lookupApuProfile(0x1506, 0x00);
         assert(mendocino.family == ApuFamily::Mendocino);
+        assert(mendocino.architecture == ApuArchitecture::Rdna2Gfx103);
         assert(!mendocino.supported);
+
+        auto raphael = lookupApuProfile(0x164E, 0x00);
+        assert(raphael.family == ApuFamily::Raphael);
+        assert(raphael.architecture == ApuArchitecture::Rdna2Gfx103);
+        assert(!raphael.supported);
+
+        auto graniteRidge = lookupApuProfile(0x13C0, 0x00);
+        assert(graniteRidge.family == ApuFamily::GraniteRidge);
+        assert(graniteRidge.architecture == ApuArchitecture::Rdna2Gfx103);
+        assert(!graniteRidge.supported);
 
         auto vangogh = lookupApuProfile(0x163F, 0x00);
         assert(vangogh.family == ApuFamily::VanGogh);

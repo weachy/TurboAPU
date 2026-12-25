@@ -32,6 +32,7 @@ KC_SAMPLES = {
     "macOS 14.8.9": "14.8.9-kc/SystemKernelExtensions.kc",
     "macOS 15.8.1": "15.8.1-kc/SystemKernelExtensions.kc",
     "macOS 26.7.1": "26.7.1-kc/SystemKernelExtensions.kc",
+    "macOS 26.7.4": "26.7.4-kc/SystemKernelExtensions.kc",
 }
 
 TARGET_BUNDLES = [
@@ -41,6 +42,8 @@ TARGET_BUNDLES = [
     b"com.apple.driver.AppleGraphicsDevicePolicy",
     b"com.apple.iokit.IOAcceleratorFamily2",
     b"com.apple.kext.AMDRadeonX6000",
+    b"com.apple.kext.AMDRadeonX6000HWServices",
+    b"com.apple.kext.AMDRadeonX6000HWLibs",
     b"com.apple.driver.AppleGFXHDA",
 ]
 
@@ -216,6 +219,7 @@ GFXOFF_OFFSET_BY_OS = {
     "macOS 14.8.9": 0x206B8,
     "macOS 15.8.1": 0x206B8,
     "macOS 26.7.1": 0x206B8,
+    "macOS 26.7.4": 0x206B8,
 }
 
 
@@ -530,6 +534,9 @@ _TX_ROUTE_CALL = re.compile(r"\brouteRequired\s*\(([^;]+)\);", re.DOTALL)
 _ROUTE_KEXTS = (
     "com.apple.kext.AMDRadeonX5000",
     "com.apple.kext.AMDRadeonX5000HWLibs",
+    "com.apple.kext.AMDRadeonX6000",
+    "com.apple.kext.AMDRadeonX6000HWServices",
+    "com.apple.kext.AMDRadeonX6000HWLibs",
     "com.apple.kext.AMDRadeonX6000Framebuffer",
     "com.apple.iokit.IOAcceleratorFamily2",
     "com.apple.driver.AppleGFXHDA",
@@ -759,7 +766,7 @@ def main() -> int:
         blob = kc_path.read_bytes()
         missing_bundles = [b.decode("ascii") for b in TARGET_BUNDLES if b not in blob]
         expected_syms = list(TARGET_SYMBOLS)
-        if os_name in ("macOS 15.8.1", "macOS 26.7.1"):
+        if parse_version(os_name) >= (15, 0):
             expected_syms.extend(TARGET_SYMBOLS_15_PLUS)
         missing_syms = [s.decode("ascii") for s in expected_syms if s not in blob]
         fb_defined = get_defined_kext_symbols(blob, "com.apple.kext.AMDRadeonX6000Framebuffer")

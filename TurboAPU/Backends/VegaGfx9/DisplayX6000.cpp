@@ -9,9 +9,9 @@
 #include <Backends/VegaGfx9/AccelX5000.hpp>
 #include <Backends/VegaGfx9/AtomVramPsp.hpp>
 #include <Backends/VegaGfx9/AudioDcn.hpp>
-#include <Backends/VegaGfx9/Backlight.hpp>
+#include <Subsystems/Display/Backlight.hpp>
 #include <Backends/VegaGfx9/DisplayPipeVrr.hpp>
-#include <Backends/VegaGfx9/DisplayTopology.hpp>
+#include <Subsystems/Display/DisplayTopology.hpp>
 #include <Backends/VegaGfx9/DisplayX6000.hpp>
 #include <Backends/VegaGfx9/HwLibsTables.hpp>
 #include <Backends/VegaGfx9/VegaRegs.hpp>

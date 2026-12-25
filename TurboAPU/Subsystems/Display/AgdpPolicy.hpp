@@ -10,11 +10,15 @@
 
 #include <Headers/kern_patcher.hpp>
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 class AgdpPolicy {
 public:
     static void processKext(KernelPatcher& patcher, KernelPatcher::KextInfo* kext);
 };
 
+} // namespace TurboAPU::Subsystems::Display
+
+namespace TurboAPU::VegaGfx9 {
+using Subsystems::Display::AgdpPolicy;
 } // namespace TurboAPU::VegaGfx9

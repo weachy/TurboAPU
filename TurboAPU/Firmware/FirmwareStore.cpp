@@ -6,7 +6,7 @@
 //  SPDX-License-Identifier: BSD-3-Clause
 //
 
-#include <Backends/VegaGfx9/FirmwareStore.hpp>
+#include <Firmware/FirmwareStore.hpp>
 
 #ifdef KERNEL
 #include <IOKit/IOLib.h>
@@ -29,7 +29,7 @@ static constexpr size_t kEmbeddedFirmwareBlobCount = 0u;
 static const EmbeddedFirmwareEntry kEmbeddedFirmwareTable[] = {{nullptr, nullptr, 0, 0, 0}};
 #endif
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Firmware {
 
 namespace {
 
@@ -497,6 +497,7 @@ const char* FirmwareStore::firmwareNameForRole(const HardwareProfile& profile, F
                 case FirmwareRole::Vcn: return "raven_vcn.bin";
                 case FirmwareRole::Asd: return "raven_asd.bin";
                 case FirmwareRole::Ta: return "raven_ta.bin";
+                case FirmwareRole::Toc: return nullptr;
             }
             break;
         case ApuFamily::Picasso:
@@ -513,6 +514,7 @@ const char* FirmwareStore::firmwareNameForRole(const HardwareProfile& profile, F
                 case FirmwareRole::Vcn: return "picasso_vcn.bin";
                 case FirmwareRole::Asd: return "picasso_asd.bin";
                 case FirmwareRole::Ta: return "picasso_ta.bin";
+                case FirmwareRole::Toc: return nullptr;
             }
             break;
         case ApuFamily::Raven2:
@@ -529,6 +531,7 @@ const char* FirmwareStore::firmwareNameForRole(const HardwareProfile& profile, F
                 case FirmwareRole::Vcn: return "raven2_vcn.bin";
                 case FirmwareRole::Asd: return "raven2_asd.bin";
                 case FirmwareRole::Ta: return "raven2_ta.bin";
+                case FirmwareRole::Toc: return nullptr;
             }
             break;
         case ApuFamily::Renoir:
@@ -546,6 +549,7 @@ const char* FirmwareStore::firmwareNameForRole(const HardwareProfile& profile, F
                 case FirmwareRole::Vcn: return "renoir_vcn.bin";
                 case FirmwareRole::Asd: return "renoir_asd.bin";
                 case FirmwareRole::Ta: return "renoir_ta.bin";
+                case FirmwareRole::Toc: return nullptr;
             }
             break;
         case ApuFamily::Cezanne:
@@ -563,6 +567,7 @@ const char* FirmwareStore::firmwareNameForRole(const HardwareProfile& profile, F
                 case FirmwareRole::Vcn: return "green_sardine_vcn.bin";
                 case FirmwareRole::Asd: return "green_sardine_asd.bin";
                 case FirmwareRole::Ta: return "green_sardine_ta.bin";
+                case FirmwareRole::Toc: return nullptr;
             }
             break;
         default:
@@ -614,4 +619,4 @@ size_t FirmwareStore::embeddedCount() {
     return count;
 }
 
-} // namespace TurboAPU::VegaGfx9
+} // namespace TurboAPU::Firmware

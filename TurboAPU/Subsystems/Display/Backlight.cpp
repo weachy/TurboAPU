@@ -6,9 +6,8 @@
 //  SPDX-License-Identifier: BSD-3-Clause
 //
 
-#include <Backends/VegaGfx9/Backlight.hpp>
-#include <Backends/VegaGfx9/BacklightPanelData.hpp>
-#include <Backends/VegaGfx9/DisplayX6000.hpp>
+#include <Subsystems/Display/Backlight.hpp>
+#include <Subsystems/Display/BacklightPanelData.hpp>
 #include <Core/Config.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_api.hpp>
@@ -30,9 +29,17 @@
 #include <libkern/c++/OSString.h>
 #include <pexpert/pexpert.h>
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 namespace {
+
+Backlight::TimingRecorderFn gTimingRecorder = nullptr;
+
+inline void emitTiming(const char* line) {
+    if (gTimingRecorder != nullptr) {
+        gTimingRecorder(line);
+    }
+}
 
 constexpr uint32_t kSignalLvds = 1U << 3U;
 constexpr uint32_t kSignalEdp  = 1U << 7U;
@@ -216,7 +223,7 @@ void* wrapLinkCreate(void* initData) {
             snprintf(line, sizeof(line), "embeddedLink t=%llu link=%p sig=0x%X aux=%d",
                      static_cast<unsigned long long>(bootMs()), link, signalType, gAuxOledMode ? 1 : 0);
             SYSLOG("TurboAPU", "dispT: %s", line);
-            DisplayX6000::recordTiming(line);
+            emitTiming(line);
         }
         DBGLOG("TurboAPU", "Backlight: captured embedded panel link=%p sig=0x%X aux=%d",
                link, signalType, gAuxOledMode ? 1 : 0);
@@ -344,7 +351,7 @@ IOReturn wrapGetAttributeForConnection(IOService* fb, IOIndex connectIndex, IOSe
                  static_cast<unsigned>(ret),
                  static_cast<unsigned long>(value != nullptr ? *value : 0U));
         SYSLOG("TurboAPU", "dispT: %s", line);
-        DisplayX6000::recordTiming(line);
+        emitTiming(line);
     }
     return ret;
 }
@@ -711,8 +718,12 @@ bool Backlight::hasEmbeddedPanel() {
     return gEmbeddedLink != nullptr;
 }
 
+void Backlight::setTimingRecorder(TimingRecorderFn fn) {
+    gTimingRecorder = fn;
+}
+
 void* Backlight::embeddedLink() {
     return gEmbeddedLink;
 }
 
-} // namespace TurboAPU::VegaGfx9
+} // namespace TurboAPU::Subsystems::Display

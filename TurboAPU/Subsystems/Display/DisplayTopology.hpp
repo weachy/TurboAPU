@@ -15,7 +15,7 @@
 #include <Headers/kern_patcher.hpp>
 #endif
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 enum class ConnectorType : uint8_t {
     Unknown = 0,
@@ -68,4 +68,15 @@ public:
 };
 #endif
 
+} // namespace TurboAPU::Subsystems::Display
+
+namespace TurboAPU::VegaGfx9 {
+using Subsystems::Display::ConnectorType;
+using Subsystems::Display::DisplayPortState;
+#ifdef KERNEL
+using Subsystems::Display::DisplayTopology;
+#endif
+using Subsystems::Display::needsWakeLinkRetrain;
+using Subsystems::Display::selectPrimaryFramebuffer;
+using Subsystems::Display::TopologySnapshot;
 } // namespace TurboAPU::VegaGfx9

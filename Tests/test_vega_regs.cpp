@@ -8,7 +8,7 @@
 
 #include <Backends/VegaGfx9/AccelX5000.hpp>
 #include <Backends/VegaGfx9/DisplayX6000.hpp>
-#include <Backends/VegaGfx9/FirmwareStore.hpp>
+#include <Firmware/FirmwareStore.hpp>
 #include <Backends/VegaGfx9/VegaRegs.hpp>
 #include <cassert>
 #include <cstdio>

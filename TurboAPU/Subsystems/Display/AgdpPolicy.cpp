@@ -6,10 +6,10 @@
 //  SPDX-License-Identifier: BSD-3-Clause
 //
 
-#include <Backends/VegaGfx9/AgdpPolicy.hpp>
+#include <Subsystems/Display/AgdpPolicy.hpp>
 #include <Headers/kern_util.hpp>
 
-namespace TurboAPU::VegaGfx9 {
+namespace TurboAPU::Subsystems::Display {
 
 void AgdpPolicy::processKext(KernelPatcher& patcher, KernelPatcher::KextInfo* kext) {
     if (kext == nullptr || kext->loadIndex == KernelPatcher::KextInfo::Unloaded) {
@@ -58,4 +58,4 @@ void AgdpPolicy::processKext(KernelPatcher& patcher, KernelPatcher::KextInfo* ke
     }
 }
 
-} // namespace TurboAPU::VegaGfx9
+} // namespace TurboAPU::Subsystems::Display

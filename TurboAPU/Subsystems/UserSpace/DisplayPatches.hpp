@@ -63,6 +63,13 @@ public:
                const GlBlendCapabilityParams& glParams = {});
 
     /**
+     * Loads the rule table matching `arch` (VegaGfx9 -> Specs/user_patches_gfx9.json).
+     * darwinMajor: 22=macOS 13, 23=macOS 14, 24=macOS 15, 25=macOS 26+; 0=enable all.
+     */
+    void resetForArchitecture(ApuArchitecture arch, const UserPatchFlags& flags, uint32_t darwinMajor = 0,
+                              const MetalTopologyParams& metalParams = {}, const GlBlendCapabilityParams& glParams = {});
+
+    /**
      * Generic spec loader supporting per-architecture rule tables (e.g. GFX9 or future RDNA2).
      */
     void resetFromSpecs(const PatchRuleSpec* specs, size_t specCount, const UserPatchFlags& flags,
@@ -75,6 +82,15 @@ public:
      */
     uint32_t scanAndPatchPage(PatchTargetKind target, uint64_t pageTag, uint8_t* pageData, size_t pageSize,
                               PagePatchCache& cache, uint64_t vnodeKey = 0, uint64_t filePageOffset = 0);
+
+    /**
+     * Scans a contiguous multi-page span `[0, size)` belonging to `target`.
+     * Patterns and patch bytes that straddle a 4KB page boundary are matched
+     * seamlessly and split into per-page PagePatchCache entries so eviction
+     * re-apply and APFS verify-restore remain exact.
+     */
+    uint32_t scanAndPatchSpan(PatchTargetKind target, uint8_t* data, size_t size, PagePatchCache& cache,
+                              uint64_t vnodeKey = 0, uint64_t baseFileOffset = 0, uint64_t singlePageTag = 0);
 
     bool allCompleted() const;
     bool allCoreCompleted() const;

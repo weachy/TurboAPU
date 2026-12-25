@@ -16,6 +16,7 @@ DYLD_SAMPLES = {
     "macOS 14.6.0": ("14.6.0-dyld", 23),
     "macOS 15.8.3": ("15.8.3-dyld", 24),
     "macOS 26.7.1": ("26.7.1-dyld", 25),
+    "macOS 26.7.4": ("26.7.4-dyld", 25),
 }
 
 GL_KC_SAMPLES = [
@@ -25,10 +26,15 @@ GL_KC_SAMPLES = [
     ("macOS 15.6", "15.6-kc", 24),
     ("macOS 15.8.1", "15.8.1-kc", 24),
     ("macOS 26.7.1", "26.7.1-kc", 25),
+    ("macOS 26.7.4", "26.7.4-kc", 25),
 ]
 
 IMAGE_MAP = {
     "MTL": "AMDRadeonX5000MTLDriver.bundle/Contents/MacOS/AMDRadeonX5000MTLDriver",
+    "X5000SHARED": "AMDRadeonX5000Shared.bundle/Contents/MacOS/AMDRadeonX5000Shared",
+    "X6000MTL": "AMDRadeonX6000MTLDriver.bundle/Contents/MacOS/AMDRadeonX6000MTLDriver",
+    "X6000SHARED": "AMDRadeonX6000Shared.bundle/Contents/MacOS/AMDRadeonX6000Shared",
+    "BRONZEMTL": "AMDMTLBronzeDriver.bundle/Contents/MacOS/AMDMTLBronzeDriver",
     "METAL": "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
     "VA1": "AMDRadeonVADriver.bundle/Contents/MacOS/AMDRadeonVADriver",
     "VA2": "AMDRadeonVADriver2.bundle/Contents/MacOS/AMDRadeonVADriver2",
@@ -176,32 +182,48 @@ def select_variant(rule: dict, darwin_major: int):
     return None
 
 
-def check_page_coverage(dyld_dir: pathlib.Path, image_substr: str, hits: list[int], var: dict, os_name: str, rule_id: str) -> bool:
+def check_page_coverage(dyld_dir: pathlib.Path, image_substr: str, hits: list[int], var: dict, rule: dict, os_name: str, rule_id: str) -> bool:
     span = image_text_span(dyld_dir, image_substr)
     pat_len = len(bytes.fromhex(var["pattern"]))
     patch_off = int(var["patch_offset"])
+    patch_len = len(bytes.fromhex(var["patch"]))
+    allow_cross = bool(rule.get("verify", {}).get("allow_cross_page", False))
     if span is None or not hits:
         print(f"[FAIL] {os_name} {rule_id}_coverage: image __TEXT not found in map")
         return False
     text_va, text_end = span
     covered = []
+    pat_straddles = []
+    patch_straddles = []
     for off in hits:
         loc = cache_file_holding(dyld_dir, text_va + off)
         if loc is None:
             print(f"[FAIL] {os_name} {rule_id}_coverage: hit @0x{off:x} does not map into any cache file")
             return False
-        covered.append((loc[0].name, text_va + off, (text_va + off - loc[1] + loc[2]) & ~4095))
+        _, seg_addr, seg_file_off, _ = loc
+        pat_start_foff = (text_va + off - seg_addr) + seg_file_off
+        pat_end_foff = pat_start_foff + pat_len - 1
+        pch_start_foff = pat_start_foff + patch_off
+        pch_end_foff = pch_start_foff + patch_len - 1
+        if (pat_start_foff & ~4095) != (pat_end_foff & ~4095):
+            pat_straddles.append(text_va + off)
+        if (pch_start_foff & ~4095) != (pch_end_foff & ~4095):
+            patch_straddles.append(text_va + off + patch_off)
+        covered.append((loc[0].name, text_va + off, pat_start_foff & ~4095))
     if text_va + hits[-1] + pat_len > text_end:
         print(f"[FAIL] {os_name} {rule_id}_coverage: hit outside __TEXT span")
         return False
-    straddle = [va for _, va, _ in covered if ((va - text_va + patch_off) % 4096) == 4095]
-    if straddle:
-        print(f"[FAIL] {os_name} {rule_id}_coverage: patch byte straddles page at {', '.join(hex(v) for v in straddle)}")
+    if (pat_straddles or patch_straddles) and not allow_cross:
+        if pat_straddles:
+            print(f"[FAIL] {os_name} {rule_id}_coverage: pattern span straddles 4KB page at {', '.join(hex(v) for v in pat_straddles)}")
+        if patch_straddles:
+            print(f"[FAIL] {os_name} {rule_id}_coverage: patch span straddles 4KB page at {', '.join(hex(v) for v in patch_straddles)}")
         return False
     pages = sorted({page for _, _, page in covered})
+    cross_note = " (cross-page allowed)" if (pat_straddles or patch_straddles) else ""
     print(
         f"[PASS] {os_name} {rule_id}_coverage: {len(covered)} site(s) in "
-        f"{', '.join(sorted({c[0] for c in covered}))}, page(s) {', '.join(hex(p) for p in pages)}"
+        f"{', '.join(sorted({c[0] for c in covered}))}, page(s) {', '.join(hex(p) for p in pages)}{cross_note}"
     )
     return True
 
@@ -210,7 +232,16 @@ def main() -> int:
     require_all = "--require-all" in sys.argv
     repo_root = pathlib.Path(__file__).resolve().parents[1]
     spec_path = repo_root / "Specs" / "user_patches_gfx9.json"
-    rules = json.loads(spec_path.read_text(encoding="utf-8"))["rules"]
+    if "--spec" in sys.argv:
+        idx = sys.argv.index("--spec")
+        if idx + 1 >= len(sys.argv):
+            print("[FAIL] --spec requires a file path", file=sys.stderr)
+            return 1
+        candidate = pathlib.Path(sys.argv[idx + 1])
+        spec_path = candidate if candidate.is_absolute() else (repo_root / candidate)
+    spec_data = json.loads(spec_path.read_text(encoding="utf-8"))
+    rules = spec_data["rules"]
+    spec_arch = spec_data.get("arch", "gfx9")
 
     env_root = os.environ.get("TURBOAPU_SAMPLES_DIR")
     data_root = pathlib.Path(env_root) if env_root else (repo_root / "macos-samples")
@@ -256,19 +287,27 @@ def main() -> int:
                     all_ok = False
                 else:
                     print(f"[PASS] {os_name} {img_tag} {rule['id']}: {len(hits)} hit(s) ({', '.join(hex(x) for x in hits[:4])})")
-                if verify.get("check_page_coverage") and not check_page_coverage(dyld_dir, IMAGE_MAP[img_tag], hits, var, os_name, rule["id"]):
+                if verify.get("check_page_coverage") and not check_page_coverage(dyld_dir, IMAGE_MAP[img_tag], hits, var, rule, os_name, rule["id"]):
                     all_ok = False
 
-        seg_key = "uma-metal-segment-13" if darwin_major == 22 else "uma-metal-segment"
-        for uma_id in ("uma-metal-working-set", seg_key):
-            img_tag, pat, mask = uma_sigs[uma_id]
-            buf = image_cache.get(img_tag)
-            hits = find_masked(buf, pat, mask) if buf is not None else []
-            if len(hits) != 1:
-                print(f"[FAIL] {os_name} {img_tag} {uma_id}: expected 1 hit(s), got {len(hits)}")
-                all_ok = False
-            else:
-                print(f"[PASS] {os_name} {img_tag} {uma_id}: 1 hit(s) ({hex(hits[0])})")
+        if spec_arch == "gfx9":
+            seg_key = "uma-metal-segment-13" if darwin_major == 22 else "uma-metal-segment"
+            for uma_id in ("uma-metal-working-set", seg_key):
+                img_tag, pat, mask = uma_sigs[uma_id]
+                buf = image_cache.get(img_tag)
+                if buf is None:
+                    if require_all:
+                        print(f"[MISS] {os_name} {img_tag} {uma_id}: slice not present")
+                        all_ok = False
+                    else:
+                        print(f"[SKIP] {os_name} {img_tag} {uma_id}: slice not present")
+                    continue
+                hits = find_masked(buf, pat, mask)
+                if len(hits) != 1:
+                    print(f"[FAIL] {os_name} {img_tag} {uma_id}: expected 1 hit(s), got {len(hits)}")
+                    all_ok = False
+                else:
+                    print(f"[PASS] {os_name} {img_tag} {uma_id}: 1 hit(s) ({hex(hits[0])})")
 
     for os_name, kc_dir, darwin_major in GL_KC_SAMPLES:
         gl_path = data_root / kc_dir / "GLDriver.bin"
@@ -299,14 +338,15 @@ def main() -> int:
             else:
                 print(f"[PASS] {os_name} GL {rule['id']}: {len(hits)} hit(s) ({', '.join(hex(x) for x in hits)})")
 
-        for uma_id in ("uma-gl-share-group", "uma-gl-resource-list"):
-            _, pat, mask = uma_sigs[uma_id]
-            hits = find_masked(gl_buf, pat, mask)
-            if len(hits) != 1:
-                print(f"[FAIL] {os_name} GL {uma_id}: expected 1 hit(s), got {len(hits)}")
-                all_ok = False
-            else:
-                print(f"[PASS] {os_name} GL {uma_id}: 1 hit(s) ({hex(hits[0])})")
+        if spec_arch == "gfx9":
+            for uma_id in ("uma-gl-share-group", "uma-gl-resource-list"):
+                _, pat, mask = uma_sigs[uma_id]
+                hits = find_masked(gl_buf, pat, mask)
+                if len(hits) != 1:
+                    print(f"[FAIL] {os_name} GL {uma_id}: expected 1 hit(s), got {len(hits)}")
+                    all_ok = False
+                else:
+                    print(f"[PASS] {os_name} GL {uma_id}: 1 hit(s) ({hex(hits[0])})")
 
     return 0 if all_ok else 1
 

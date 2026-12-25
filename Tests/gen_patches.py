@@ -14,8 +14,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPECS_DIR = ROOT / "Specs"
 OUT_DIR = ROOT / "TurboAPU" / "Subsystems" / "UserSpace"
 
+# (arch, json_name, header_name, array_name, sha_name, optional)
 ARCH_TARGETS = [
-    ("gfx9", "user_patches_gfx9.json", "UserPatchesGfx9.generated.hpp", "kGfx9PatchRules", "kGfx9SpecsSha256"),
+    ("gfx9", "user_patches_gfx9.json", "UserPatchesGfx9.generated.hpp", "kGfx9PatchRules", "kGfx9SpecsSha256", False),
 ]
 
 GROUP_MAP = {
@@ -135,9 +136,12 @@ def render_header(arch: str, json_path: pathlib.Path, array_name: str, sha_name:
 def main() -> int:
     check_only = "--check" in sys.argv
     ok = True
-    for arch, json_name, header_name, array_name, sha_name in ARCH_TARGETS:
+    for arch, json_name, header_name, array_name, sha_name, optional in ARCH_TARGETS:
         json_path = SPECS_DIR / json_name
         out_path = OUT_DIR / header_name
+        if optional and not json_path.exists():
+            print(f"[SKIP] Optional spec Specs/{json_name} not present")
+            continue
         rendered = render_header(arch, json_path, array_name, sha_name)
         current = out_path.read_text(encoding="utf-8") if out_path.exists() else None
         if check_only:

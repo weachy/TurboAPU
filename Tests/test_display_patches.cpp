@@ -309,8 +309,14 @@ void testVdaPages(DisplayPatches& patches, PagePatchCache& cache, uint32_t darwi
 } // namespace
 
 int main() {
-    // 1. Path matching
+    // 1. Path matching (architecture-aware)
     assert(isGlDriverPath("/System/Library/Extensions/AMDRadeonX5000GLDriver.bundle/Contents/MacOS/AMDRadeonX5000GLDriver"));
+    assert(!isGlDriverPath("/System/Library/Extensions/AMDRadeonX6000GLDriver.bundle/Contents/MacOS/AMDRadeonX6000GLDriver",
+                           ApuArchitecture::VegaGfx9));
+    assert(isGlDriverPath("/System/Library/Extensions/AMDRadeonX6000GLDriver.bundle/Contents/MacOS/AMDRadeonX6000GLDriver",
+                          ApuArchitecture::Rdna2Gfx103));
+    assert(!isGlDriverPath("/System/Library/Extensions/AMDRadeonX5000GLDriver.bundle/Contents/MacOS/AMDRadeonX5000GLDriver",
+                           ApuArchitecture::Rdna2Gfx103));
     assert(!isGlDriverPath("/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld/dyld_shared_cache_x86_64h"));
 
     // 2. macOS 13 (Darwin 22) & macOS 14 (Darwin 23)
@@ -474,6 +480,75 @@ int main() {
         std::memcpy(page15 + 0x200, mtlCs2, sizeof(mtlCs2));
         assert(patches15.scanAndPatchPage(PatchTargetKind::SharedCache, 0x9D, page15, sizeof(page15), cache15) == 2);
         assert(page15[0x107] == 0x8E && page15[0x204] == 0x0D);
+    }
+
+    // 8. Multi-architecture reset safety & 4KB cross-page matching / eviction reapply / APFS restore
+    {
+        DisplayPatches rdna2Patches;
+        Config cfg {};
+        rdna2Patches.resetForArchitecture(ApuArchitecture::Rdna2Gfx103, computeUserPatchFlags(cfg), 24u);
+        assert(!rdna2Patches.hasEnabledTarget(PatchTargetKind::SharedCache));
+        assert(!rdna2Patches.hasEnabledTarget(PatchTargetKind::GlDriver));
+        assert(rdna2Patches.allCompleted());
+
+        // Case A: pattern straddles 4096 boundary; patch bytes lie on page 1.
+        static const uint8_t kCrossPat[] = {0xDE, 0xAD, 0xBE, 0xEF, 0x11, 0x22, 0x33, 0x44};
+        static const uint8_t kCrossPch[] = {0x90, 0x90};
+        static const PatchVariantSpec kCrossVarsA[] = {
+            {22U, 25U, kCrossPat, nullptr, sizeof(kCrossPat), 0U, 5U, kCrossPch, sizeof(kCrossPch)},
+        };
+        static const PatchRuleSpec kCrossRulesA[] = {
+            {"cross-pat", PatchGroupKind::Metal, PatchTargetKind::SharedCache, PatchParamKind::None, 1U, 1U,
+             kCrossVarsA, 1U},
+        };
+        uint8_t spanA[8192] {};
+        std::memcpy(spanA + 4092, kCrossPat, sizeof(kCrossPat));
+        PagePatchCache cacheA;
+        cacheA.clear();
+        DisplayPatches dpA;
+        dpA.resetFromSpecs(kCrossRulesA, 1U, computeUserPatchFlags(cfg), 24u);
+        assert(dpA.scanAndPatchSpan(PatchTargetKind::SharedCache, spanA, sizeof(spanA), cacheA, 0xA1, 0x10000) == 1);
+        assert(spanA[4097] == 0x90 && spanA[4098] == 0x90);
+        // Reapply page 1 after simulated eviction
+        uint8_t refaultP1[4096] {};
+        std::memcpy(refaultP1, kCrossPat + 4, 4);
+        assert(cacheA.reapplyCachedSite(PagePatchCache::makePageTag(0xA1, 0x11000), refaultP1, sizeof(refaultP1),
+                                        0xA1, 0x11000));
+        assert(refaultP1[1] == 0x90 && refaultP1[2] == 0x90);
+
+        // Case B: patch bytes themselves straddle 4095..4096 boundary.
+        static const PatchVariantSpec kCrossVarsB[] = {
+            {22U, 25U, kCrossPat, nullptr, sizeof(kCrossPat), 0U, 3U, kCrossPch, sizeof(kCrossPch)},
+        };
+        static const PatchRuleSpec kCrossRulesB[] = {
+            {"cross-patch-bytes", PatchGroupKind::Metal, PatchTargetKind::SharedCache, PatchParamKind::None, 1U, 1U,
+             kCrossVarsB, 1U},
+        };
+        uint8_t spanB[8192] {};
+        std::memcpy(spanB + 4092, kCrossPat, sizeof(kCrossPat));
+        PagePatchCache cacheB;
+        cacheB.clear();
+        DisplayPatches dpB;
+        dpB.resetFromSpecs(kCrossRulesB, 1U, computeUserPatchFlags(cfg), 24u);
+        assert(dpB.scanAndPatchSpan(PatchTargetKind::SharedCache, spanB, sizeof(spanB), cacheB, 0xB2, 0x20000) == 1);
+        assert(spanB[4095] == 0x90 && spanB[4096] == 0x90);
+        assert(cacheB.recordedSites() == 2U);
+
+        // APFS verify-restore across the full 8192-byte range restores exact original bytes on both pages.
+        uint8_t scratch[8192] {};
+        std::memcpy(scratch, spanB, sizeof(spanB));
+        assert(cacheB.copyOriginalsForRange(0xB2, 0x20000, spanB, sizeof(spanB), scratch, sizeof(scratch)) == 2U);
+        assert(std::memcmp(scratch + 4092, kCrossPat, sizeof(kCrossPat)) == 0);
+
+        // Independent per-page eviction re-apply works on both halves.
+        uint8_t evict0[4096] {}, evict1[4096] {};
+        std::memcpy(evict0 + 4092, kCrossPat, 4);
+        std::memcpy(evict1, kCrossPat + 4, 4);
+        assert(cacheB.reapplyCachedSite(PagePatchCache::makePageTag(0xB2, 0x20000), evict0, sizeof(evict0),
+                                        0xB2, 0x20000));
+        assert(cacheB.reapplyCachedSite(PagePatchCache::makePageTag(0xB2, 0x21000), evict1, sizeof(evict1),
+                                        0xB2, 0x21000));
+        assert(evict0[4095] == 0x90 && evict1[0] == 0x90);
     }
 
     std::printf("All TurboAPU DisplayPatches (macOS 13-26 Metal & GL Dual-Source) tests passed.\n");
