@@ -30,7 +30,13 @@ DEFAULT_SLICE_IMAGES = {
     "BRONZEMTL": "AMDMTLBronzeDriver.bundle/Contents/MacOS/AMDMTLBronzeDriver",
     "X6000SHARED": "AMDRadeonX6000Shared.bundle/Contents/MacOS/AMDRadeonX6000Shared",
     "X5000SHARED": "AMDRadeonX5000Shared.bundle/Contents/MacOS/AMDRadeonX5000Shared",
+    "METAL": "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
 }
+
+DEFAULT_GL_DRIVERS = [
+    ("GLDriver.bin", "System/Library/Extensions/AMDRadeonX5000GLDriver.bundle/Contents/MacOS/AMDRadeonX5000GLDriver"),
+    ("X6000GLDriver.bin", "System/Library/Extensions/AMDRadeonX6000GLDriver.bundle/Contents/MacOS/AMDRadeonX6000GLDriver"),
+]
 
 
 def detect_os_version(root: pathlib.Path) -> str:
@@ -146,6 +152,16 @@ def main() -> int:
     parser.add_argument("--out", default=None, help="Output directory (default: ./macos-samples)")
     parser.add_argument("--copy-kc", action="store_true", help="Copy SystemKernelExtensions.kc instead of symlinking")
     parser.add_argument(
+        "--copy-gl",
+        action="store_true",
+        help="Copy AMDRadeonX5000GLDriver / AMDRadeonX6000GLDriver instead of symlinking (also implied by --copy-kc)",
+    )
+    parser.add_argument(
+        "--skip-gl",
+        action="store_true",
+        help="Skip collecting AMDRadeonX5000GLDriver / AMDRadeonX6000GLDriver binaries",
+    )
+    parser.add_argument(
         "--link-dyld",
         action="store_true",
         help="Symlink the full dyld_shared_cache directory instead of slicing target __TEXT segments",
@@ -178,8 +194,8 @@ def main() -> int:
     out_root.mkdir(parents=True, exist_ok=True)
 
     kc_src = sys_root / "System/Library/KernelCollections/SystemKernelExtensions.kc"
+    kc_dir = out_root / f"{version}-kc"
     if kc_src.exists():
-        kc_dir = out_root / f"{version}-kc"
         kc_dir.mkdir(parents=True, exist_ok=True)
         kc_dst = kc_dir / "SystemKernelExtensions.kc"
         if kc_dst.exists() or kc_dst.is_symlink():
@@ -192,6 +208,24 @@ def main() -> int:
             print(f"[OK] Linked KC -> {kc_dst}")
     else:
         print(f"[WARN] KC not found at {kc_src}", file=sys.stderr)
+
+    if not args.skip_gl:
+        copy_gl = args.copy_gl or args.copy_kc
+        for dst_name, rel_src in DEFAULT_GL_DRIVERS:
+            gl_src = sys_root / rel_src
+            if not gl_src.exists():
+                print(f"[WARN] GLDriver not found at {gl_src}", file=sys.stderr)
+                continue
+            kc_dir.mkdir(parents=True, exist_ok=True)
+            gl_dst = kc_dir / dst_name
+            if gl_dst.exists() or gl_dst.is_symlink():
+                gl_dst.unlink()
+            if copy_gl:
+                shutil.copy2(gl_src, gl_dst)
+                print(f"[OK] Copied GLDriver -> {gl_dst}")
+            else:
+                os.symlink(gl_src, gl_dst)
+                print(f"[OK] Linked GLDriver -> {gl_dst}")
 
     dyld_src = find_dyld_dir(sys_root)
     if dyld_src is not None:
