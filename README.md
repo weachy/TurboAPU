@@ -22,6 +22,9 @@
    1. `Lilu.kext` (`1.6.0` or newer)
    2. `TurboAPU.kext`
    3. `AppleALC.kext` (must load **after** `TurboAPU.kext`)
+3. Optional boot arguments in `config.plist` (`NVRAM -> Add -> boot-args`):
+   - Add `-taoled` if your laptop uses an OLED internal panel.
+   - Add `-tauma` if your BIOS UMA framebuffer size is `< 1 GiB` (experimental; see `Known Limitations` for more details).
 
 ## Known Limitations
 
