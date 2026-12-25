@@ -104,6 +104,8 @@ void* gVcn2EngineObj {nullptr};
 bool gEngineResetting {false};
 bool gGroupResetting {false};
 uint32_t gReplayActiveMask {0U};
+uint32_t gReplayStoppedQueues {0U};
+bool gReplayQueuesRestarted {false};
 
 uint32_t gMmhubMmioApplied {0U};
 uint32_t gMmhubSdmaApplied {0U};
@@ -165,6 +167,31 @@ constexpr uint32_t kVcnChannelDec = 8U;
 constexpr uint32_t kVcnChannelEnc = 9U;
 constexpr uint32_t kVcnChannelEncLlq = 10U;
 constexpr uint32_t kVcnChannelJpeg = 12U;
+
+enum ReplayQueueBit : uint32_t {
+    ReplayQueueDec  = 1U << 0,
+    ReplayQueueEnc  = 1U << 1,
+    ReplayQueueJpeg = 1U << 2,
+};
+
+void restartStoppedQueues(void* vcnEngine, uint32_t queueMask) {
+    if (vcnEngine == nullptr || gVcnStartQueue == nullptr || queueMask == 0U) {
+        return;
+    }
+    if ((queueMask & ReplayQueueDec) != 0U) {
+        (void)gVcnStartQueue(vcnEngine, kVcnChannelDec);
+    }
+    if ((queueMask & ReplayQueueEnc) != 0U) {
+        (void)gVcnStartQueue(vcnEngine, kVcnChannelEnc);
+        (void)gVcnStartQueue(vcnEngine, kVcnChannelEncLlq);
+    }
+    if ((queueMask & ReplayQueueJpeg) != 0U) {
+        (void)gVcnStartQueue(vcnEngine, kVcnChannelJpeg);
+    }
+    if (gVcnEnableTimestampIrq != nullptr) {
+        gVcnEnableTimestampIrq(vcnEngine);
+    }
+}
 
 constexpr size_t kHwEngineVcn0Offset = 0x3F8U; // 0x3B8 + 8 * 8 (kAMDHWEngineTypeVCN0)
 constexpr size_t kAccelHwOffset = 0x5C8U;      // AMDAccelChannel::m_pHW (+0x18 is AMDGraphicsAccelerator*)
@@ -544,9 +571,16 @@ bool wrapEngineReset(void* engine, uint32_t ring, uint32_t* mask) {
         }
     }
 
+    const bool groupResetting    = __atomic_load_n(&gGroupResetting, __ATOMIC_ACQUIRE);
+    const uint32_t stoppedQueues = groupResetting ? __atomic_load_n(&gReplayStoppedQueues, __ATOMIC_ACQUIRE) : 0U;
+
     bool restarted = false;
     for (uint32_t q = 0U; q < 3U; ++q) {
         if ((stopped & (1U << q)) == 0U) {
+            continue;
+        }
+        if ((q == 0U && (stoppedQueues & ReplayQueueDec) != 0U) ||
+            (q > 0U && (stoppedQueues & ReplayQueueEnc) != 0U)) {
             continue;
         }
         if (gVcnInitHardware(engine, kVcnChannelDec + q)) {
@@ -557,6 +591,12 @@ bool wrapEngineReset(void* engine, uint32_t ring, uint32_t* mask) {
     }
     if (restarted && !gVcnEnableTimestampIrq(engine)) {
         ok = false;
+    }
+    // Restart stopped companion queues BEFORE resetHardwareAndReplay() replays pending
+    // command buffers; otherwise post-replay startQueue() re-initializes the ring and zeros WPTR.
+    if (stoppedQueues != 0U && gVcnStartQueue != nullptr) {
+        restartStoppedQueues(engine, stoppedQueues);
+        __atomic_store_n(&gReplayQueuesRestarted, true, __ATOMIC_RELEASE);
     }
     if (ok) {
         *mask = combined;
@@ -623,22 +663,17 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
 
     // Preserve the pre-stop active ring mask for wrapEngineReset(), since stopQueue()
     // decrements the user counters at 0x2B8/0x2BC before orgFn(self) runs.
+    const uint32_t stoppedQueues =
+        (hadDec ? ReplayQueueDec : 0U) | (hadEnc ? ReplayQueueEnc : 0U) | (hadJpeg ? ReplayQueueJpeg : 0U);
     __atomic_store_n(&gReplayActiveMask, activeMask, __ATOMIC_RELEASE);
+    __atomic_store_n(&gReplayStoppedQueues, stoppedQueues, __ATOMIC_RELEASE);
+    __atomic_store_n(&gReplayQueuesRestarted, false, __ATOMIC_RELEASE);
     const uint32_t outMask = orgFn != nullptr ? orgFn(self) : 0U;
+    __atomic_store_n(&gReplayStoppedQueues, 0U, __ATOMIC_RELEASE);
     __atomic_store_n(&gReplayActiveMask, 0U, __ATOMIC_RELEASE);
 
-    if (hadDec) {
-        (void)gVcnStartQueue(vcnEngine, kVcnChannelDec);
-    }
-    if (hadEnc) {
-        (void)gVcnStartQueue(vcnEngine, kVcnChannelEnc);
-        (void)gVcnStartQueue(vcnEngine, kVcnChannelEncLlq);
-    }
-    if (hadJpeg) {
-        (void)gVcnStartQueue(vcnEngine, kVcnChannelJpeg);
-    }
-    if (gVcnEnableTimestampIrq != nullptr) {
-        gVcnEnableTimestampIrq(vcnEngine);
+    if (!__atomic_exchange_n(&gReplayQueuesRestarted, false, __ATOMIC_ACQ_REL)) {
+        restartStoppedQueues(vcnEngine, stoppedQueues);
     }
 
     __atomic_fetch_add(&gGroupResets, 1U, __ATOMIC_RELAXED);
