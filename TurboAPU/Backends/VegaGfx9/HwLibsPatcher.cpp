@@ -389,6 +389,27 @@ uint32_t smu10PowerUpConfig(void* ctx) {
     return kCailResultOK;
 }
 
+uint32_t gSmuPowerDownCount    = 0;
+uint32_t gSmuPowerUpCount      = 0;
+uint32_t gSmuFwWaitOnWakeCount = 0;
+uint32_t gSmuWakeConfigRetries = 0;
+bool     gSmuPoweredDown       = false;
+
+void publishSmuS3Stats() {
+    if (!Config::current().debug) {
+        return;
+    }
+    if (auto* igpu = Controller::singleton().pci().igpu()) {
+        char stats[128] {};
+        snprintf(stats, sizeof(stats), "down=%u up=%u fwWait=%u retry=%u",
+                 __atomic_load_n(&gSmuPowerDownCount, __ATOMIC_RELAXED),
+                 __atomic_load_n(&gSmuPowerUpCount, __ATOMIC_RELAXED),
+                 __atomic_load_n(&gSmuFwWaitOnWakeCount, __ATOMIC_RELAXED),
+                 __atomic_load_n(&gSmuWakeConfigRetries, __ATOMIC_RELAXED));
+        igpu->setProperty("turboapu-s3-smu-stats", stats);
+    }
+}
+
 uint32_t smu10NotifyEvent(void* ctx, void* input) {
     if (input == nullptr) {
         return kCailResultOK;
@@ -397,8 +418,18 @@ uint32_t smu10NotifyEvent(void* ctx, void* input) {
     if (eventArg >= kSmuEventCount) {
         return kCailResultInvalidParameters;
     }
+    if (eventArg == kSmuEventPowerDown) {
+        __atomic_store_n(&gSmuPoweredDown, true, __ATOMIC_RELEASE);
+        __atomic_fetch_add(&gSmuPowerDownCount, 1U, __ATOMIC_RELAXED);
+        publishSmuS3Stats();
+        return kCailResultOK;
+    }
     if (eventArg == kSmuEventPowerUp || eventArg == 4U || eventArg == 8U || eventArg == kSmuEventReinitialise) {
-        return smu10PowerUpConfig(ctx);
+        __atomic_store_n(&gSmuPoweredDown, false, __ATOMIC_RELEASE);
+        __atomic_fetch_add(&gSmuPowerUpCount, 1U, __ATOMIC_RELAXED);
+        const uint32_t res = smu10PowerUpConfig(ctx);
+        publishSmuS3Stats();
+        return res;
     }
     return kCailResultOK;
 }
@@ -413,9 +444,32 @@ uint32_t smu12NotifyEvent(void* ctx, void* input) {
         SYSLOG("TurboAPU", "SMU: notify arg out of range");
         return kCailResultInvalidParameters;
     }
+    if (eventArg == kSmuEventPowerDown) {
+        __atomic_store_n(&gSmuPoweredDown, true, __ATOMIC_RELEASE);
+        __atomic_fetch_add(&gSmuPowerDownCount, 1U, __ATOMIC_RELAXED);
+        publishSmuS3Stats();
+        return kCailResultOK;
+    }
     if (eventArg == kSmuEventPowerUp || eventArg == 4U || eventArg == 8U || eventArg == kSmuEventReinitialise) {
-        const uint32_t res = smu12PowerUpConfig(ctx);
+        const bool wasDown = __atomic_exchange_n(&gSmuPoweredDown, false, __ATOMIC_ACQ_REL);
+        // After S3 power-loss, MP1 SMU firmware may still be booting when Apple's controller resumes.
+        if (wasDown || !smu12FwLoaded(ctx)) {
+            __atomic_fetch_add(&gSmuFwWaitOnWakeCount, 1U, __ATOMIC_RELAXED);
+            const uint32_t waited = smu12WaitForFwLoaded(ctx);
+            if (waited != kCailResultOK) {
+                SYSLOG("TurboAPU", "SMU: wake fw wait res=%u, continuing", waited);
+            }
+        }
+        uint32_t res = smu12PowerUpConfig(ctx);
+        if (res != kCailResultOK) {
+            __atomic_fetch_add(&gSmuWakeConfigRetries, 1U, __ATOMIC_RELAXED);
+            SYSLOG("TurboAPU", "SMU: wake powerUpConfig failed res=%u, retrying after fw wait", res);
+            (void)smu12WaitForFwLoaded(ctx);
+            res = smu12PowerUpConfig(ctx);
+        }
         smu12ApplyPerfPolicy(ctx);
+        __atomic_fetch_add(&gSmuPowerUpCount, 1U, __ATOMIC_RELAXED);
+        publishSmuS3Stats();
         return res;
     }
     return kCailResultOK;
