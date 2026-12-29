@@ -28,6 +28,7 @@ If `./macos-samples/` is not populated, `verify-kc` and `verify-dyld` skip missi
   - `turboapu-vram-fallback`: `routed`, `contig`, `nonContig`, `fullUma`, `fine`, `fail`
   - Run `sysctl debug.turboapu_vcn` after VCN2 starts. Compare `engine_resets`, `group_resets`, `fence_replays` and `faults_cleared` before and after playback or wake. These counters are live. The matching IORegistry properties are startup snapshots.
   - `turboapu-disp-timing` (with `-tadbg`): bounded display bring-up waterfall (`t=` / `dur=` in ms) for `powerUp`, `detectAll`, `detectLink`, `dpPwrCtrl`, `trainAttempt`, and `connEn`
+  - `turboapu-s3-smu-stats` (with `-tadbg`): SMU10/SMU12 S3 power-event counters (`down=… up=… fwWait=… retry=…`) confirming MP1 firmware readiness wait and retry behavior on wake
 - **Functional Matrix**:
   - [ ] Boot & detection (`turboapu-family`, `turboapu-dcn`, `turboapu-vcn`)
   - [ ] Internal panel brightness slider (PWM / OLED AUX nits)

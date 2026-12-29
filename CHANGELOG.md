@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added guarded reuse of idle, same-task texture mappings with native wire accounting. Mapped textures over 4 MiB through 24 MiB share at most three slots and 48 MiB. They cannot evict 4K entries from the existing cache.
 
 ### Fixed
+- Waited for MP1 SMU firmware readiness (`smu12WaitForFwLoaded`) and retried `smu12PowerUpConfig` once on failure during SMU12 S3 wake events (`kSmuEventPowerUp` / `kSmuEventReinitialise`), with `-tadbg` diagnostics exposed via `turboapu-s3-smu-stats` (`HwLibsPatcher`).
 - Check the texture backing type before reading its alignment and reuse a single mapping count during cache admission.
 - Flush pending UMA page-table clears before the native DMA update ends. Use native unmaps when the submission boundary cannot be verified.
 - Routed stable-clock requests from borrowed X6000 shared clients through the owning X5000 accelerator's handler. This addresses a kernel panic during GPU profiling on the VCN2 bridge. Native X6000 providers keep their original handler.
