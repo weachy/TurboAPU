@@ -115,6 +115,10 @@ uint32_t gX6000VtableFixed {0U};
 uint32_t gVideoCmdGuarded {0U};
 uint32_t gVcnFaultsCleared {0U};
 uint32_t gVcnEngineResets {0U};
+uint32_t gDecConsecutiveResets {0U};
+uint32_t gLastDecTs {0U};
+uint32_t gLastDecIbSize {0U};
+uint32_t gLastDecFlags {0U};
 
 bool patchHwVtableSlot(KernelPatcher& patcher, size_t id, const char* symbol, uint32_t oldDisp, uint32_t newDisp,
                        size_t expectedHits = 1U, size_t scanLimit = 0x200U) {
@@ -167,6 +171,12 @@ constexpr uint32_t kVcnChannelDec = 8U;
 constexpr uint32_t kVcnChannelEnc = 9U;
 constexpr uint32_t kVcnChannelEncLlq = 10U;
 constexpr uint32_t kVcnChannelJpeg = 12U;
+
+// IAMDHWChannel::getType() (vtable +0x120) returns HW channel indices (12..14),
+// distinct from eAMDAccelVideoChannel (8..12) passed to AMDVCNHWEngine queue ops.
+constexpr uint32_t kHwChannelTypeVcn0Dec = 12U;
+constexpr uint32_t kHwChannelTypeVcn0Enc = 13U;
+constexpr uint32_t kHwChannelTypeVcn0EncLlq = 14U;
 
 enum ReplayQueueBit : uint32_t {
     ReplayQueueDec  = 1U << 0,
@@ -390,7 +400,7 @@ void* wrapX5000NewVideoContext(void* self) {
 }
 
 bool isVcnVideoChannel(uint32_t ch) {
-    return ch == kVcnChannelDec || ch == kVcnChannelEnc || ch == kVcnChannelEncLlq || ch == kVcnChannelJpeg;
+    return ch == kHwChannelTypeVcn0Dec || ch == kHwChannelTypeVcn0Enc || ch == kHwChannelTypeVcn0EncLlq;
 }
 
 uint32_t getChannelType(void* hwChannel) {
@@ -638,6 +648,10 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
     if (vcnEngine == nullptr || (apuEngine != nullptr && vcnEngine != apuEngine)) {
         DBGLOG("TurboAPU", "VCN: resetHardwareAndReplay ch=%u skipped (vcnEngine=%p apu=%p hw=%p)",
                chType, vcnEngine, apuEngine, hw);
+        if (Config::current().debug) {
+            IOLog("TurboAPU: VCN resetHardwareAndReplay ch=%u skipped (vcnEngine=%p apu=%p hw=%p)\n",
+                  chType, vcnEngine, apuEngine, hw);
+        }
         return orgFn != nullptr ? orgFn(self) : 0U;
     }
 
@@ -654,11 +668,11 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
     const bool hadJpeg   = (*reinterpret_cast<const uint32_t*>(engBase + kVcnEngineJpegUsersOff) != 0U);
 
     uint32_t activeMask = (hadDec ? 1U : 0U) | (hadEnc ? 6U : 0U);
-    if (chType == kVcnChannelDec) {
+    if (chType == kHwChannelTypeVcn0Dec) {
         activeMask |= 1U;
-    } else if (chType == kVcnChannelEnc) {
+    } else if (chType == kHwChannelTypeVcn0Enc) {
         activeMask |= 2U;
-    } else if (chType == kVcnChannelEncLlq) {
+    } else if (chType == kHwChannelTypeVcn0EncLlq) {
         activeMask |= 4U;
     }
 
@@ -675,6 +689,18 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
         (void)gVcnStopQueue(vcnEngine, kVcnChannelJpeg);
     }
 
+    uint32_t decResets = 0U;
+    if (chType == kHwChannelTypeVcn0Dec) {
+        decResets = __atomic_add_fetch(&gDecConsecutiveResets, 1U, __ATOMIC_ACQ_REL);
+        if (Config::current().debug) {
+            IOLog("TurboAPU: VCN0Dec reset #%u (lastTs=0x%x lastIbSize=0x%x lastFlags=0x%x)\n",
+                  decResets,
+                  __atomic_load_n(&gLastDecTs, __ATOMIC_RELAXED),
+                  __atomic_load_n(&gLastDecIbSize, __ATOMIC_RELAXED),
+                  __atomic_load_n(&gLastDecFlags, __ATOMIC_RELAXED));
+        }
+    }
+
     // Preserve the pre-stop active ring mask for wrapEngineReset(), since stopQueue()
     // decrements the user counters at 0x2B8/0x2BC before orgFn(self) runs.
     const uint32_t stoppedQueues =
@@ -685,6 +711,10 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
     const uint32_t outMask = orgFn != nullptr ? orgFn(self) : 0U;
     __atomic_store_n(&gReplayStoppedQueues, 0U, __ATOMIC_RELEASE);
     __atomic_store_n(&gReplayActiveMask, 0U, __ATOMIC_RELEASE);
+
+    if (decResets >= 2U) {
+        __atomic_store_n(&gDecConsecutiveResets, 0U, __ATOMIC_RELEASE);
+    }
 
     if (!__atomic_exchange_n(&gReplayQueuesRestarted, false, __ATOMIC_ACQ_REL)) {
         (void)restartStoppedQueues(vcnEngine, stoppedQueues);
@@ -760,8 +790,27 @@ uint32_t submitFenceOnlyReplay(void* channel, SubmitCmdBufInfoHeader* info, size
 
 uint32_t wrapCommitVcn2Dec(void* self, void* infoPtr) {
     auto* info = static_cast<SubmitCmdBufInfoHeader*>(infoPtr);
-    if (info != nullptr && ((info->flags & 2U) != 0U || info->ibSize == 0U)) {
-        return submitFenceOnlyReplay(self, info, 0x100U);
+    if (info != nullptr) {
+        const bool resetting = __atomic_load_n(&gGroupResetting, __ATOMIC_ACQUIRE);
+        if (!resetting) {
+            __atomic_store_n(&gLastDecTs, info->timestamp, __ATOMIC_RELAXED);
+            __atomic_store_n(&gLastDecIbSize, info->ibSize, __ATOMIC_RELAXED);
+            __atomic_store_n(&gLastDecFlags, info->flags, __ATOMIC_RELAXED);
+        } else {
+            const uint32_t consec = __atomic_load_n(&gDecConsecutiveResets, __ATOMIC_ACQUIRE);
+            if (consec >= 2U) {
+                IOLog("TurboAPU: VCN0Dec stuck after %u resets, dropping bad IB (ts=0x%x ibSize=0x%x flags=0x%x)\n",
+                      consec, info->timestamp, info->ibSize, info->flags);
+                return submitFenceOnlyReplay(self, info, 0x100U);
+            }
+            if (Config::current().debug) {
+                IOLog("TurboAPU: VCN0Dec replay #%u (ts=0x%x ibSize=0x%x flags=0x%x)\n",
+                      consec, info->timestamp, info->ibSize, info->flags);
+            }
+        }
+        if ((info->flags & 2U) != 0U || info->ibSize == 0U) {
+            return submitFenceOnlyReplay(self, info, 0x100U);
+        }
     }
     return gOrgCommitVcn2Dec != nullptr ? gOrgCommitVcn2Dec(self, infoPtr) : 0U;
 }
