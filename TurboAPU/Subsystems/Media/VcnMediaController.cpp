@@ -116,6 +116,7 @@ uint32_t gVideoCmdGuarded {0U};
 uint32_t gVcnFaultsCleared {0U};
 uint32_t gVcnEngineResets {0U};
 uint32_t gDecConsecutiveResets {0U};
+uint32_t gStuckDecTs {0U};
 uint32_t gLastDecTs {0U};
 uint32_t gLastDecIbSize {0U};
 uint32_t gLastDecFlags {0U};
@@ -712,8 +713,9 @@ uint32_t resetHardwareAndReplayCommon(void* self, ResetAndReplayFn orgFn) {
     __atomic_store_n(&gReplayStoppedQueues, 0U, __ATOMIC_RELEASE);
     __atomic_store_n(&gReplayActiveMask, 0U, __ATOMIC_RELEASE);
 
-    if (decResets >= 2U) {
+    if (__atomic_load_n(&gDecConsecutiveResets, __ATOMIC_ACQUIRE) >= 2U) {
         __atomic_store_n(&gDecConsecutiveResets, 0U, __ATOMIC_RELEASE);
+        __atomic_store_n(&gStuckDecTs, 0U, __ATOMIC_RELEASE);
     }
 
     if (!__atomic_exchange_n(&gReplayQueuesRestarted, false, __ATOMIC_ACQ_REL)) {
@@ -796,12 +798,24 @@ uint32_t wrapCommitVcn2Dec(void* self, void* infoPtr) {
             __atomic_store_n(&gLastDecTs, info->timestamp, __ATOMIC_RELAXED);
             __atomic_store_n(&gLastDecIbSize, info->ibSize, __ATOMIC_RELAXED);
             __atomic_store_n(&gLastDecFlags, info->flags, __ATOMIC_RELAXED);
+            if (__atomic_load_n(&gDecConsecutiveResets, __ATOMIC_ACQUIRE) != 0U &&
+                info->timestamp != __atomic_load_n(&gStuckDecTs, __ATOMIC_RELAXED)) {
+                __atomic_store_n(&gDecConsecutiveResets, 0U, __ATOMIC_RELEASE);
+                __atomic_store_n(&gStuckDecTs, 0U, __ATOMIC_RELEASE);
+            }
         } else {
             const uint32_t consec = __atomic_load_n(&gDecConsecutiveResets, __ATOMIC_ACQUIRE);
-            if (consec >= 2U) {
+            const uint32_t stuckTs = __atomic_load_n(&gStuckDecTs, __ATOMIC_ACQUIRE);
+            if (consec >= 2U && info->timestamp == stuckTs) {
                 IOLog("TurboAPU: VCN0Dec stuck after %u resets, dropping bad IB (ts=0x%x ibSize=0x%x flags=0x%x)\n",
                       consec, info->timestamp, info->ibSize, info->flags);
                 return submitFenceOnlyReplay(self, info, 0x100U);
+            }
+            if (stuckTs == 0U || info->timestamp != stuckTs) {
+                __atomic_store_n(&gStuckDecTs, info->timestamp, __ATOMIC_RELEASE);
+                if (consec >= 2U) {
+                    __atomic_store_n(&gDecConsecutiveResets, 1U, __ATOMIC_RELEASE);
+                }
             }
             if (Config::current().debug) {
                 IOLog("TurboAPU: VCN0Dec replay #%u (ts=0x%x ibSize=0x%x flags=0x%x)\n",
