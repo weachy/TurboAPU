@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [0.8.0] - Unreleased
 
 ### Added
-- Initial Rembrandt (`1002:1681`, `1002:164d` — Radeon 660M / 680M) RDNA 2 / GFX10.3 backend (`Rdna2Gfx103Backend`, `Rdna2Firmware`, `Rdna2Vbios`, `Rdna2Smu`, `Rdna2Gfx`, `Rdna2Accel`, `Rdna2Display`) with `yellow_carp` firmware slicing, VFCT/`$PSP`/`vram_info` v2.6 synthesis, SMU 13.0.1 mailbox `DisallowGfxOff`, GC 10.3.3 golden registers, DCN 3.0.2 → 3.1.2 register remap, DMUB soft-reset prep, shared Backlight/Topology/Clamshell integration, `AMDRadeonX6000` / `AMDRadeonX6000Framebuffer` / `AMDRadeonX6000HWLibs` hooks, `alloclow` UMA fallback, and `-tanordna2` / `-tahybrid` (with Navi 23 coexistence guard) boot arguments. HWLibs symbols degrade gracefully on macOS 13–14 where they are stripped.
+- Initial Rembrandt (`1002:1681`, `1002:164d` — Radeon 660M / 680M) RDNA 2 / GFX10.3 backend (`Rdna2Gfx103Backend`, `Rdna2Firmware`, `Rdna2Vbios`, `Rdna2Smu`, `Rdna2Gfx`, `Rdna2Accel`, `Rdna2Display`, `Rdna2Vcn31`) with `yellow_carp` firmware slicing, VFCT/`$PSP`/`vram_info` v2.6 synthesis, SMU 13.0.1 mailbox `DisallowGfxOff`, GC 10.3.3 golden registers, DCN 3.0.2 → 3.1.2 register remap, DMUB soft-reset prep, shared Backlight/Topology/Clamshell integration, VCN 3.1 firmware serving + MMHUB 2.1.1 → 2.3.0 remap + PMFW VCN/JPEG power-gating, S3 `_vbs_post` state restore, `AudioDcn` `1002:1640` HDMI/DP audio, `THM_TCON_CUR_TMP` thermal telemetry, `AMDRadeonX6000` / `AMDRadeonX6000Framebuffer` / `AMDRadeonX6000HWLibs` hooks, `alloclow` UMA fallback, and `-tanordna2` / `-tahybrid` (with Navi 23 coexistence guard) boot arguments. HWLibs symbols degrade gracefully on macOS 13–14 where they are stripped.
 
 ## [0.7.6] - Unreleased
 ### Fixed

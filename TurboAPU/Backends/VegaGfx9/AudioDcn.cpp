@@ -63,9 +63,15 @@ constexpr uint32_t kConnectorLvds     = 2U;
 constexpr uint32_t kConnectorDp       = 1024U;
 constexpr uint32_t kConnectorHdmi     = 2048U;
 
-constexpr uint16_t kAmdVendorId       = 0x1002U;
-constexpr uint16_t kRavenHdaDeviceId  = 0x15DEU;
-constexpr uint16_t kRenoirHdaDeviceId = 0x1637U;
+constexpr uint16_t kAmdVendorId          = 0x1002U;
+constexpr uint16_t kRavenHdaDeviceId     = 0x15DEU;
+constexpr uint16_t kRenoirHdaDeviceId    = 0x1637U;
+constexpr uint16_t kRembrandtHdaDeviceId = 0x1640U;
+
+constexpr bool isSupportedApuHdaDevice(uint16_t vendorId, uint32_t deviceId) {
+    return vendorId == kAmdVendorId &&
+           (deviceId == kRavenHdaDeviceId || deviceId == kRenoirHdaDeviceId || deviceId == kRembrandtHdaDeviceId);
+}
 
 mach_vm_address_t gOrgSetPowerState         = 0;
 mach_vm_address_t gOrgHdaProbe              = 0;
@@ -263,7 +269,7 @@ IOService* wrapGfxHdaProbe(IOService* self, IOService* provider, SInt32* score) 
     }
     const uint16_t vendorId = static_cast<uint16_t>(WIOKit::readPCIConfigValue(pciDev, WIOKit::kIOPCIConfigVendorID));
     const uint16_t deviceId = static_cast<uint16_t>(WIOKit::readPCIConfigValue(pciDev, WIOKit::kIOPCIConfigDeviceID));
-    if (vendorId != kAmdVendorId || (deviceId != kRavenHdaDeviceId && deviceId != kRenoirHdaDeviceId)) {
+    if (!isSupportedApuHdaDevice(vendorId, deviceId)) {
         return gOrgHdaProbe != 0
                    ? reinterpret_cast<IOService* (*)(IOService*, IOService*, SInt32*)>(gOrgHdaProbe)(self, provider,
                                                                                                       score)
@@ -306,7 +312,7 @@ void* wrapCreateFunctionGroup(void* devId) {
     if (devId != nullptr && gMetaFunctionGroupTahiti != nullptr) {
         const uint16_t vendorId = *reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(devId) + 0x2U);
         const uint32_t deviceId = *reinterpret_cast<const uint32_t*>(reinterpret_cast<const uint8_t*>(devId) + 0x8U);
-        if (vendorId == kAmdVendorId && (deviceId == kRavenHdaDeviceId || deviceId == kRenoirHdaDeviceId)) {
+        if (isSupportedApuHdaDevice(vendorId, deviceId)) {
             return gMetaFunctionGroupTahiti->alloc();
         }
     }
@@ -319,7 +325,7 @@ void* wrapCreateWidget(void* devId) {
     if (devId != nullptr && gMetaWidget1002AAA0 != nullptr) {
         const uint16_t vendorId = *reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(devId) + 0x2U);
         const uint32_t deviceId = *reinterpret_cast<const uint32_t*>(reinterpret_cast<const uint8_t*>(devId) + 0x8U);
-        if (vendorId == kAmdVendorId && (deviceId == kRavenHdaDeviceId || deviceId == kRenoirHdaDeviceId)) {
+        if (isSupportedApuHdaDevice(vendorId, deviceId)) {
             return gMetaWidget1002AAA0->alloc();
         }
     }

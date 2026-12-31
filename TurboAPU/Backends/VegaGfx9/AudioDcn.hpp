@@ -29,6 +29,8 @@ inline constexpr DcnAudioConfig getDcnAudioConfig(DcnVersion dcn) {
             return {true, 0x5B00, 4};
         case DcnVersion::Dcn21:
             return {true, 0x5B00, 5};
+        case DcnVersion::Dcn31:
+            return {true, 0x5B00, 4};
         default:
             return {};
     }
@@ -52,6 +54,8 @@ inline constexpr DcnAudioIpBlock resolveDcnAudioIpBlock(DcnVersion dcn) {
             return {DcnVersion::Dcn10, 0x00C0U, 0x34C0U, 0x1B5FU, 0x100U, 0x080U, 4, 4, 4};
         case DcnVersion::Dcn21:
             return {DcnVersion::Dcn21, 0x00C0U, 0x34C0U, 0x1B5CU, 0x100U, 0x080U, 5, 4, 5};
+        case DcnVersion::Dcn31:
+            return {DcnVersion::Dcn31, 0x00C0U, 0x34C0U, 0x1B5CU, 0x100U, 0x080U, 4, 4, 4};
         default:
             return {};
     }

@@ -12,6 +12,8 @@
 #include <Backends/Rdna2Gfx103/Rdna2Regs.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Smu.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Vbios.hpp>
+#include <Backends/Rdna2Gfx103/Rdna2Vcn31.hpp>
+#include <Backends/VegaGfx9/AudioDcn.hpp>
 #include <Core/HardwareProfile.hpp>
 #include <cassert>
 #include <cstdio>
@@ -196,6 +198,40 @@ void testDisplayHelpers() {
            HybridPolicy::ConflictNavi23Refused);
 }
 
+void testVcn31AndAudioHelpers() {
+    assert(remapMmhub211To230Reg(0x18000U) == 0x1A000U);
+    assert(remapMmhub211To230Reg(0x18FFCU) == 0x1AFFCU);
+    assert(remapMmhub211To230Reg(0x19000U) == 0x19000U);
+    assert(remapMmhub211To230Reg(0x1260U) == 0x1260U);
+
+    uint32_t regs[kMmhubVmRegEntryCount] {};
+    for (size_t i = 0U; i < kMmhubVmRegEntryCount; ++i) {
+        regs[i] = (i % 2U == 0U) ? static_cast<uint32_t>(0x18000U + i) : static_cast<uint32_t>(0x1000U + i);
+    }
+    const size_t changed = remapMmhubVmRegisterBlock(regs, kMmhubVmRegEntryCount);
+    assert(changed == kMmhubVmRegEntryCount / 2U);
+    assert(regs[0] == 0x1A000U);
+    assert(regs[1] == 0x1001U);
+
+    assert(isVcn31FirmwareRequest("ativvaxy_vcn3_1.dat"));
+    assert(isVcn31FirmwareRequest("yellow_carp_vcn_3_1.bin"));
+    assert(!isVcn31FirmwareRequest("ativvaxy_vcn2.dat"));
+    assert(!isVcn31FirmwareRequest(nullptr));
+
+    assert(decodeThmTconCurTmpMilliC(0xFFFFFFFFU) == 0U);
+    assert(decodeThmTconCurTmpMilliC(400U << 21U) == 50000U);
+
+    const auto audioCfg = VegaGfx9::getDcnAudioConfig(DcnVersion::Dcn31);
+    assert(audioCfg.supported);
+    assert(audioCfg.azaliaBase == 0x5B00U);
+    assert(audioCfg.maxEndpoints == 4U);
+
+    const auto audioIp = VegaGfx9::resolveDcnAudioIpBlock(DcnVersion::Dcn31);
+    assert(audioIp.dcn == DcnVersion::Dcn31);
+    assert(audioIp.maxDig == 4U);
+    assert(audioIp.maxAzEp == 4U);
+}
+
 } // namespace
 
 int main() {
@@ -203,6 +239,7 @@ int main() {
     testVfctAndVbiosAugmentation();
     testCoreHelpers();
     testDisplayHelpers();
-    std::printf("All TurboAPU RDNA2 Core (Rembrandt M1a+M1b+M2) tests passed.\n");
+    testVcn31AndAudioHelpers();
+    std::printf("All TurboAPU RDNA2 Core (Rembrandt M1a+M1b+M2+M3) tests passed.\n");
     return 0;
 }

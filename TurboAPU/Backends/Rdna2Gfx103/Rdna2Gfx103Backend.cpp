@@ -12,6 +12,8 @@
 #include <Backends/Rdna2Gfx103/Rdna2Gfx103Backend.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Smu.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Vbios.hpp>
+#include <Backends/Rdna2Gfx103/Rdna2Vcn31.hpp>
+#include <Backends/VegaGfx9/AudioDcn.hpp>
 #include <Core/Config.hpp>
 #include <Core/Controller.hpp>
 #include <Firmware/FirmwareStore.hpp>
@@ -61,6 +63,14 @@ void Rdna2Gfx103Backend::processPatcher(KernelPatcher& patcher) {
     Rdna2Gfx::mirrorShaderArrayConfig(*pciDev);
     Rdna2Gfx::syncSdmaAddrConfig(*pciDev);
 
+    // Read THM_TCON_CUR_TMP once for initial diagnostic telemetry.
+    const uint32_t rawTemp = pciDev->isMmioReady() ? pciDev->readReg32(kThmTconCurTmp) : 0xFFFFFFFFU;
+    const uint32_t tempMc  = decodeThmTconCurTmpMilliC(rawTemp);
+    if (tempMc > 0U && pciDev->igpu() != nullptr) {
+        pciDev->igpu()->setProperty("turboapu-temp-mc", tempMc, 32);
+        SYSLOG("TurboAPU", "Rdna2Gfx103: THM_TCON_CUR_TMP=%u mC", tempMc);
+    }
+
     Rdna2Vbios::init(patcher, *pciDev);
     Subsystems::UserSpace::UserPatchEngine::processPatcher(patcher);
     Subsystems::UserSpace::UserPatchEngine::publishDiagnostics(pciDev->igpu());
@@ -76,14 +86,18 @@ void Rdna2Gfx103Backend::processKext(KernelPatcher& patcher, size_t id, mach_vm_
         Rdna2Firmware::processHwLibs(patcher, id, slide, size, fwBundle);
         Rdna2Smu::processHwLibs(patcher, id, slide, size, *pciDev);
         Rdna2Gfx::processHwLibs(patcher, id, slide, size, *pciDev);
+        Rdna2Vcn31::processHwLibs(patcher, id, slide, size, *pciDev, fwBundle);
         Rdna2Accel::markHwLibsReady();
     } else if (id == Controller::kextLoadIndex(KextSlot::X6000)) {
         Rdna2Accel::processX6000(patcher, id, slide, size, *pciDev);
+        Rdna2Vcn31::processX6000(patcher, id, slide, size);
     } else if (id == Controller::kextLoadIndex(KextSlot::X6000FB)) {
         Rdna2Accel::processX6000Fb(patcher, id, slide, size, *pciDev);
         Rdna2Display::processX6000Fb(patcher, id, slide, size, *pciDev, hwProfile);
     } else if (id == Controller::kextLoadIndex(KextSlot::AGDP)) {
         Subsystems::Display::AgdpPolicy::processKext(patcher, Controller::kextInfo(KextSlot::AGDP));
+    } else if (id == Controller::kextLoadIndex(KextSlot::AppleGfxHda)) {
+        VegaGfx9::AudioDcn::processAppleGfxHda(patcher, id, slide, size, hwProfile);
     } else if (id == Controller::kextLoadIndex(KextSlot::AppleBacklight)) {
         Subsystems::Display::Backlight::processAppleBacklight(patcher, Controller::kextInfo(KextSlot::AppleBacklight),
                                                               id, slide, size);
