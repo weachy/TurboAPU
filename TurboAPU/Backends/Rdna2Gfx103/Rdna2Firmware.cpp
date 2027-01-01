@@ -341,7 +341,8 @@ void Rdna2Firmware::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_add
     }
     if (routeHwLibsSymbolOrPattern(patcher, id, "_psp_asic_type_init", kSigPspAsicTypeInit,
                                    reinterpret_cast<mach_vm_address_t>(wrapPspAsicTypeInit), gOrgPspAsicTypeInit,
-                                   slide, size, true)) {
+                                   slide, size, true) ||
+        patchInlinedPspAsicTypeInitLegacy13(slide, size)) {
         ++routed;
     }
     if (routeHwLibsSymbolOrPattern(patcher, id, "_psp_np_fw_load_capability_check", kSigPspNpFwCapCheck,

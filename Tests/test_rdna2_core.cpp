@@ -276,6 +276,28 @@ void testVcn31AndAudioHelpers() {
         assert(sig->altBytes != nullptr && sig->altMask != nullptr && sig->altLength >= 38U);
     }
     assert(kSigPspAsicTypeInit.altBytes == nullptr);
+
+    // Inline _psp_asic_type_init locator (macOS 13.6.7/14.3): 0-hit, 1-hit, and ambiguous 2-hit rejection.
+    uint8_t inlBuf[0x500] {};
+    assert(findInlinedPspAsicTypeInitLegacy13(inlBuf, sizeof(inlBuf)) == nullptr);
+    const uint8_t head[31] = {
+        0x8B, 0x43, 0x0C, 0x83, 0xC0, 0xF7, 0x83, 0xF8, 0x04, 0x0F, 0x87, 0xE3, 0x00, 0x00, 0x00, 0x48,
+        0x8D, 0x0D, 0x12, 0x05, 0x00, 0x00, 0x48, 0x63, 0x04, 0x81, 0x48, 0x01, 0xC8, 0xFF, 0xE0,
+    };
+    const uint8_t movPfx[8] = {0x41, 0xC7, 0x84, 0x24, 0x94, 0x7D, 0x00, 0x00};
+    auto stampInline = [&](size_t base) {
+        std::memcpy(inlBuf + base, head, sizeof(head));
+        std::memcpy(inlBuf + base + 0x0DBU, movPfx, 8U);
+        inlBuf[base + 0x0DBU + 8U] = 0x13U;
+        std::memcpy(inlBuf + base + 0x153U, movPfx, 8U);
+        inlBuf[base + 0x153U + 8U] = 0x14U;
+        std::memcpy(inlBuf + base + 0x164U, movPfx, 8U);
+        inlBuf[base + 0x164U + 8U] = 0x12U;
+    };
+    stampInline(0x20U);
+    assert(findInlinedPspAsicTypeInitLegacy13(inlBuf, sizeof(inlBuf)) == inlBuf + 0x20U);
+    stampInline(0x280U);
+    assert(findInlinedPspAsicTypeInitLegacy13(inlBuf, sizeof(inlBuf)) == nullptr);
 }
 
 } // namespace

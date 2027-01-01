@@ -397,7 +397,74 @@ inline constexpr uint8_t kSigVbsPostLegacy13Mask[48] = {
 };
 inline constexpr HwLibsPattern kSigVbsPost{kSigVbsPostBytes, kSigVbsPostMask, sizeof(kSigVbsPostBytes), kSigVbsPostLegacy13Bytes, kSigVbsPostLegacy13Mask, sizeof(kSigVbsPostLegacy13Bytes)};
 
+// Inline _psp_asic_type_init switch-head locator for macOS 13.6.7 / 14.3 (unique 1-hit on both).
+// Matches `movl 0xc(%rbx), %eax; addl $-9, %eax; cmpl $4, %eax; ja ...; leaq jt(%rip), %rcx; movslq ...; jmp *%rax`
+// and verifies the three `case 13` `movl $imm32, 0x7d94(%r12)` instructions before returning the switch-head pointer.
+inline const uint8_t* findInlinedPspAsicTypeInitLegacy13(const uint8_t* region, size_t regionSize) {
+    static constexpr uint8_t kHeadPat[30] = {
+        0x8B, 0x43, 0x0C, 0x83, 0xC0, 0xF7, 0x83, 0xF8, 0x04, 0x0F, 0x87, 0x00, 0x00, 0x00, 0x00,
+        0x48, 0x8D, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x48, 0x63, 0x04, 0x81, 0x48, 0x01, 0xC8, 0xFF,
+    };
+    static constexpr uint8_t kHeadMsk[30] = {
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00,
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    };
+    static constexpr uint8_t kMovPrefix[8] = {0x41, 0xC7, 0x84, 0x24, 0x94, 0x7D, 0x00, 0x00};
+    constexpr size_t kMinSpan              = 0x170U;
+    if (region == nullptr || regionSize < kMinSpan) {
+        return nullptr;
+    }
+    const uint8_t* found = nullptr;
+    const size_t limit   = regionSize - kMinSpan;
+    for (size_t i = 0U; i <= limit; ++i) {
+        bool match = true;
+        for (size_t j = 0U; j < sizeof(kHeadPat); ++j) {
+            if ((region[i + j] & kHeadMsk[j]) != (kHeadPat[j] & kHeadMsk[j])) {
+                match = false;
+                break;
+            }
+        }
+        if (!match || region[i + 30U] != 0xE0U) {
+            continue;
+        }
+        // Validate exact case-13 `movl $imm32, 0x7d94(%r12)` instructions (13.0.1/3=0x13, 13.0.0=0x14, 13.0.2=0x12).
+        const uint8_t* base = region + i;
+        if (memcmp(base + 0x0DBU, kMovPrefix, 8U) != 0 || base[0x0DBU + 8U] != 0x13U ||
+            memcmp(base + 0x153U, kMovPrefix, 8U) != 0 || base[0x153U + 8U] != 0x14U ||
+            memcmp(base + 0x164U, kMovPrefix, 8U) != 0 || base[0x164U + 8U] != 0x12U) {
+            continue;
+        }
+        if (found != nullptr) {
+            return nullptr;
+        }
+        found = base;
+    }
+    return found;
+}
+
 #ifdef KERNEL
+inline bool patchInlinedPspAsicTypeInitLegacy13(mach_vm_address_t slide, size_t size) {
+    if (slide == 0 || size == 0U) {
+        return false;
+    }
+    const uint8_t* hit = findInlinedPspAsicTypeInitLegacy13(reinterpret_cast<const uint8_t*>(slide), size);
+    if (hit == nullptr) {
+        return false;
+    }
+    if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) != KERN_SUCCESS) {
+        return false;
+    }
+    // Remap MP0 13.0.0 / 13.0.1 / 13.0.2 / 13.0.3 enum writes to 0x0D (MP0 11.0.11).
+    auto* base           = const_cast<uint8_t*>(hit);
+    base[0x0DBU + 8U]    = 0x0DU;
+    base[0x153U + 8U]    = 0x0DU;
+    base[0x164U + 8U]    = 0x0DU;
+    MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
+    SYSLOG("TurboAPU", "Rdna2HwLibs: patched inlined _psp_asic_type_init case 13 -> 0x0D (+0x%zx)",
+           static_cast<size_t>(hit - reinterpret_cast<const uint8_t*>(slide)));
+    return true;
+}
+
 inline const uint8_t* findUniqueHwLibsPattern(const uint8_t* base, size_t size, const uint8_t* pat,
                                               const uint8_t* msk, size_t len, bool& ambiguous) {
     ambiguous = false;
