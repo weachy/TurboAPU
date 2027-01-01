@@ -10,6 +10,7 @@
 #include <Firmware/FirmwareStore.hpp>
 
 #ifdef KERNEL
+#include <Backends/Rdna2Gfx103/Rdna2HwLibsSignatures.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_mach.hpp>
 #include <Headers/kern_util.hpp>
@@ -255,6 +256,21 @@ bool wrapDmcubGetFwConstraint(void* a, void* b) {
     return ret;
 }
 
+bool writeFwDescriptor(uint8_t* desc, const FirmwareSlice& slice) {
+    if (desc == nullptr || !slice.valid()) {
+        return false;
+    }
+    const uint32_t u32Size = static_cast<uint32_t>(slice.size);
+    const uintptr_t ptrVal = reinterpret_cast<uintptr_t>(slice.data);
+    if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) != KERN_SUCCESS) {
+        return false;
+    }
+    memcpy(desc + 0x0CU, &u32Size, sizeof(u32Size));
+    memcpy(desc + 0x20U, &ptrVal, sizeof(ptrVal));
+    MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
+    return true;
+}
+
 bool patchFwDescriptor(KernelPatcher& patcher, size_t id, const char* symbol, const FirmwareSlice& slice,
                        mach_vm_address_t slide, size_t size) {
     if (!slice.valid()) {
@@ -265,16 +281,7 @@ bool patchFwDescriptor(KernelPatcher& patcher, size_t id, const char* symbol, co
         patcher.clearError();
         return false;
     }
-    auto* desc = reinterpret_cast<uint8_t*>(addr);
-    const uint32_t u32Size = static_cast<uint32_t>(slice.size);
-    const uintptr_t ptrVal = reinterpret_cast<uintptr_t>(slice.data);
-    if (MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock) != KERN_SUCCESS) {
-        return false;
-    }
-    memcpy(desc + 0x0CU, &u32Size, sizeof(u32Size));
-    memcpy(desc + 0x20U, &ptrVal, sizeof(ptrVal));
-    MachInfo::setKernelWriting(false, KernelPatcher::kernelWriteLock);
-    return true;
+    return writeFwDescriptor(reinterpret_cast<uint8_t*>(addr), slice);
 }
 
 } // namespace
@@ -289,26 +296,40 @@ void Rdna2Firmware::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_add
 
     struct DescriptorEntry {
         const char* symbol;
+        size_t slotIndex;
         FirmwareSlice slice;
     };
     const DescriptorEntry entries[] = {
-        {"_gc_10_3_4_ce_ucode", fw.ce},
-        {"_gc_10_3_4_me_ucode", fw.me},
-        {"_gc_10_3_4_pfp_ucode", fw.pfp},
-        {"_gc_10_3_4_mec_ucode", fw.mec},
-        {"_gc_10_3_4_mec_jt_ucode", fw.mecJt},
-        {"_gc_10_3_4_rlc_ucode", fw.rlc.ucode},
-        {"_gc_10_3_4_rlc_srlist_cntl", fw.rlc.srlistCntl},
-        {"_gc_10_3_4_rlc_srlist_gpm_mem", fw.rlc.srlistGpm},
-        {"_gc_10_3_4_rlc_srlist_srm_mem", fw.rlc.srlistSrm},
-        {"_gc_10_3_4_rlc_lx6_iram_ucode", fw.rlc.rlcIram},
-        {"_gc_10_3_4_rlc_lx6_dram_ucode", fw.rlc.rlcDram},
+        {"_gc_10_3_4_ce_ucode", kGc1034SlotCe, fw.ce},
+        {"_gc_10_3_4_me_ucode", kGc1034SlotMe, fw.me},
+        {"_gc_10_3_4_pfp_ucode", kGc1034SlotPfp, fw.pfp},
+        {"_gc_10_3_4_mec_ucode", kGc1034SlotMec, fw.mec},
+        {"_gc_10_3_4_mec_jt_ucode", kGc1034SlotMecJt, fw.mecJt},
+        {"_gc_10_3_4_rlc_ucode", kGc1034SlotRlc, fw.rlc.ucode},
+        {"_gc_10_3_4_rlc_srlist_cntl", kGc1034SlotRlcCntl, fw.rlc.srlistCntl},
+        {"_gc_10_3_4_rlc_srlist_gpm_mem", kGc1034SlotRlcGpm, fw.rlc.srlistGpm},
+        {"_gc_10_3_4_rlc_srlist_srm_mem", kGc1034SlotRlcSrm, fw.rlc.srlistSrm},
+        {"_gc_10_3_4_rlc_lx6_iram_ucode", kGc1034SlotRlcIram, fw.rlc.rlcIram},
+        {"_gc_10_3_4_rlc_lx6_dram_ucode", kGc1034SlotRlcDram, fw.rlc.rlcDram},
     };
 
     size_t patched = 0;
     for (const auto& entry : entries) {
         if (patchFwDescriptor(patcher, id, entry.symbol, entry.slice, slide, size)) {
             ++patched;
+        }
+    }
+    bool usedBlockFallback = false;
+    if (patched == 0 && slide != 0 && size > 0U) {
+        const uint8_t* block = findGc1034DescriptorBlock(reinterpret_cast<const uint8_t*>(slide), size);
+        if (block != nullptr) {
+            auto* mutableBlock = const_cast<uint8_t*>(block);
+            for (const auto& entry : entries) {
+                if (writeFwDescriptor(mutableBlock + entry.slotIndex * kGc1034DescStride, entry.slice)) {
+                    ++patched;
+                }
+            }
+            usedBlockFallback = (patched > 0);
         }
     }
 
@@ -318,42 +339,43 @@ void Rdna2Firmware::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_add
                                     slide, size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_psp_asic_type_init",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPspAsicTypeInit), gOrgPspAsicTypeInit,
-                                    slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_psp_asic_type_init", kSigPspAsicTypeInit,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPspAsicTypeInit), gOrgPspAsicTypeInit,
+                                   slide, size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_psp_np_fw_load_capability_check",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPspNpFwCapCheck), gOrgPspNpFwCapCheck,
-                                    slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_psp_np_fw_load_capability_check", kSigPspNpFwCapCheck,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPspNpFwCapCheck), gOrgPspNpFwCapCheck,
+                                   slide, size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_psp_tmr_init",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPspTmrInit), gOrgPspTmrInit, slide, size,
-                                    true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_psp_tmr_init", kSigPspTmrInit,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPspTmrInit), gOrgPspTmrInit, slide, size,
+                                   true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_pcie_ip_sw_init",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPcieIpSwInit), gOrgPcieIpSwInit, slide,
-                                    size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_pcie_ip_sw_init", kSigPcieIpSwInit,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPcieIpSwInit), gOrgPcieIpSwInit, slide,
+                                   size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_vm_10_1_get_uma_physical_fb_offset",
-                                    reinterpret_cast<mach_vm_address_t>(wrapVmGetUmaPhysicalFbOffset),
-                                    gOrgVmGetUmaOffset, slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_vm_10_1_get_uma_physical_fb_offset", kSigVmGetUmaOffset,
+                                   reinterpret_cast<mach_vm_address_t>(wrapVmGetUmaPhysicalFbOffset),
+                                   gOrgVmGetUmaOffset, slide, size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_dmcub_dcn31_get_fw_constrant",
-                                    reinterpret_cast<mach_vm_address_t>(wrapDmcubGetFwConstraint),
-                                    gOrgDmcubGetFwConst, slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_dmcub_dcn31_get_fw_constrant", kSigDmcubGetFwConstraint,
+                                   reinterpret_cast<mach_vm_address_t>(wrapDmcubGetFwConstraint),
+                                   gOrgDmcubGetFwConst, slide, size, true)) {
         ++routed;
     }
 
     if (patched == 0 && routed == 0) {
-        SYSLOG("TurboAPU", "Rdna2Firmware: HWLibs symbols not present (stripped HWLibs on macOS 13-14?)");
+        SYSLOG("TurboAPU", "Rdna2Firmware: HWLibs symbols and patterns not matched");
     } else {
-        SYSLOG("TurboAPU", "Rdna2Firmware: patched %zu/%zu _gc_10_3_4_* descriptors, routed %zu/7 HWLibs hooks",
-               patched, sizeof(entries) / sizeof(entries[0]), routed);
+        SYSLOG("TurboAPU",
+               "Rdna2Firmware: patched %zu/%zu _gc_10_3_4_* descriptors (blockFallback=%d), routed %zu/7 HWLibs hooks",
+               patched, sizeof(entries) / sizeof(entries[0]), usedBlockFallback ? 1 : 0, routed);
     }
 }
 #endif

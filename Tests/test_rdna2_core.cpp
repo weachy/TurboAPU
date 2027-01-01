@@ -9,6 +9,7 @@
 #include <Backends/Rdna2Gfx103/Rdna2Accel.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Display.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Firmware.hpp>
+#include <Backends/Rdna2Gfx103/Rdna2HwLibsSignatures.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Regs.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Smu.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Vbios.hpp>
@@ -162,16 +163,20 @@ void testCoreHelpers() {
 }
 
 void testDisplayHelpers() {
-    // Remap table must stay strictly sorted ascending by dcn302 for binary search.
-    assert(kDcn302To312RemapCount > 0U);
-    for (size_t i = 1U; i < kDcn302To312RemapCount; ++i) {
-        assert(kDcn302To312RemapTable[i - 1U].dcn302 < kDcn302To312RemapTable[i].dcn302);
+    // Complete DCN 3.0.2 -> 3.1.2 table (299 entries, strictly sorted ascending, all remapped).
+    assert(kDcn302To312RemapCount == 299U);
+    for (size_t i = 0U; i < kDcn302To312RemapCount; ++i) {
+        assert(kDcn302To312RemapTable[i].dcn302 != kDcn302To312RemapTable[i].dcn312);
+        if (i > 0U) {
+            assert(kDcn302To312RemapTable[i - 1U].dcn302 < kDcn302To312RemapTable[i].dcn302);
+        }
     }
 
-    assert(remapDcn302To312Reg(0x00ABU) == 0x00B0U);
-    assert(remapDcn302To312Reg(0x4103U) == 0x4123U);
-    assert(remapDcn302To312Reg(0x4202U) == 0x4212U);
-    assert(remapDcn302To312Reg(0x1234U) == 0x1234U);
+    // Spot-check real AMD Linux MIT offset remaps (DCFCLK_CNTL, AFMT5_AFMT_AUDIO_INFO0, AFMT5_AFMT_VBI_PACKET_CONTROL).
+    assert(remapDcn302To312Reg(0x039F0U) == 0x039F3U);
+    assert(remapDcn302To312Reg(0x05A34U) == 0x0991CU);
+    assert(remapDcn302To312Reg(0x05A36U) == 0x0991EU);
+    assert(remapDcn302To312Reg(0x12345U) == 0x12345U);
 
     assert(isDalSmuMailboxReg(kDalSmuMailboxReg));
     assert(!isDalSmuMailboxReg(kDalSmuMailboxReg + 1U));
@@ -230,6 +235,30 @@ void testVcn31AndAudioHelpers() {
     assert(audioIp.dcn == DcnVersion::Dcn31);
     assert(audioIp.maxDig == 4U);
     assert(audioIp.maxAzEp == 4U);
+
+    // Stripped HWLibs _gc_10_3_4_* descriptor block localization: 0-hit, 1-hit, and ambiguous 2-hit rejection.
+    uint8_t buf[0x800] {};
+    assert(findGc1034DescriptorBlock(buf, sizeof(buf)) == nullptr);
+
+    const uint8_t meMid[24]  = {0x28, 0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00,
+                                0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    const uint8_t ceMid[24]  = {0x28, 0x00, 0x00, 0x00, 0x80, 0x03, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00,
+                                0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    const uint8_t rlcMid[24] = {0x01, 0x00, 0x00, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00, 0x18, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    const uint8_t srmMid[24] = {0x00, 0x00, 0x00, 0x00, 0xC0, 0x5E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    auto stamp = [&](size_t base) {
+        std::memcpy(buf + base + 0x08U, meMid, sizeof(meMid));
+        std::memcpy(buf + base + 1U * kGc1034DescStride + 0x08U, ceMid, sizeof(ceMid));
+        std::memcpy(buf + base + 2U * kGc1034DescStride + 0x08U, meMid, sizeof(meMid));
+        std::memcpy(buf + base + 3U * kGc1034DescStride + 0x08U, rlcMid, sizeof(rlcMid));
+        std::memcpy(buf + base + 12U * kGc1034DescStride + 0x08U, srmMid, sizeof(srmMid));
+    };
+    stamp(0x40U);
+    assert(findGc1034DescriptorBlock(buf, sizeof(buf)) == buf + 0x40U);
+    stamp(0x400U);
+    assert(findGc1034DescriptorBlock(buf, sizeof(buf)) == nullptr);
 }
 
 } // namespace

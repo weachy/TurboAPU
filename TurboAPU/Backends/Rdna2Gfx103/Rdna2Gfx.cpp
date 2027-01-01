@@ -10,6 +10,7 @@
 #include <Backends/Rdna2Gfx103/Rdna2Regs.hpp>
 
 #ifdef KERNEL
+#include <Backends/Rdna2Gfx103/Rdna2HwLibsSignatures.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_util.hpp>
 
@@ -95,9 +96,9 @@ void Rdna2Gfx::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_address_
     gGfxPci = &pci;
 
     size_t routed = 0;
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_execute_register_golden_settings",
-                                    reinterpret_cast<mach_vm_address_t>(wrapExecuteGolden), gOrgExecuteGolden, slide,
-                                    size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_execute_register_golden_settings", kSigExecuteRegisterGolden,
+                                   reinterpret_cast<mach_vm_address_t>(wrapExecuteGolden), gOrgExecuteGolden, slide,
+                                   size, true)) {
         ++routed;
     }
     if (PatchUtils::routeSymbolSafe(patcher, id, "_gc_10_3_1_initialize_registers",

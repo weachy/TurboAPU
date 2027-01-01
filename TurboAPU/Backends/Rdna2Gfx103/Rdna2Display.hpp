@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <Backends/Rdna2Gfx103/Rdna2DcnRemapTable.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Regs.hpp>
 #include <Core/HardwareProfile.hpp>
 #include <stddef.h>
@@ -19,38 +20,6 @@
 #endif
 
 namespace TurboAPU::Rdna2Gfx103 {
-
-struct DcnRegRemapEntry {
-    uint32_t dcn302;
-    uint32_t dcn312;
-};
-
-// Public DCN 3.0.2 (Navi 23) -> DCN 3.1.2 (Rembrandt) dword MMIO index remap subset.
-// Strictly sorted ascending by dcn302 for binary search in remapDcn302To312Reg().
-inline constexpr DcnRegRemapEntry kDcn302To312RemapTable[] = {
-    {0x0000U, 0x0000U}, // DCCG base identity sentinel
-    {0x0040U, 0x0044U}, // DCCG_AUDIO_DTO_SOURCE
-    {0x00ABU, 0x00B0U}, // DCCG_AUDIO_DTBCLK_DTO_MODULO
-    {0x00ACU, 0x00B1U}, // DCCG_AUDIO_DTBCLK_DTO_PHASE
-    {0x01C0U, 0x01C8U}, // DCHUBBUB_ARB_WATERMARK_CHANGE_CNTL
-    {0x01C4U, 0x01CCU}, // DCHUBBUB_ARB_DATA_URGENCY_WATERMARK_A
-    {0x01C8U, 0x01D0U}, // DCHUBBUB_ARB_FRAC_URG_BW_FLIP_A
-    {0x01D0U, 0x01D8U}, // DCHUBBUB_SDPIF_CFG0
-    {0x01D1U, 0x01D9U}, // DCHUBBUB_SDPIF_CFG1
-    {0x30C0U, 0x30C0U}, // DMCUB_CNTL
-    {0x30C1U, 0x30C1U}, // DMCUB_CNTL2
-    {0x30CEU, 0x30CEU}, // DMCUB_SCRATCH14
-    {0x4100U, 0x4120U}, // BL0_PWM_BL_UPDATE_LOCK
-    {0x4101U, 0x4121U}, // BL0_PWM_CONTROL
-    {0x4102U, 0x4122U}, // BL0_PWM_PERIOD_CNTL
-    {0x4103U, 0x4123U}, // BL0_PWM_DUTY_CYCLE_CNTL
-    {0x4200U, 0x4210U}, // DC_HPD_INT_STATUS (port 0)
-    {0x4201U, 0x4211U}, // DC_HPD_INT_CONTROL (port 0)
-    {0x4202U, 0x4212U}, // DC_HPD_CONTROL (port 0)
-};
-
-inline constexpr size_t kDcn302To312RemapCount =
-    sizeof(kDcn302To312RemapTable) / sizeof(kDcn302To312RemapTable[0]);
 
 inline uint32_t remapDcn302To312Reg(uint32_t dcn302Reg) {
     size_t lo = 0U;

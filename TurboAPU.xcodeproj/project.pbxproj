@@ -110,6 +110,8 @@
 		A1000002000000000000005E /* Rdna2Display.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Rdna2Display.hpp; sourceTree = "<group>"; };
 		A1000002000000000000005F /* Rdna2Vcn31.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Rdna2Vcn31.cpp; sourceTree = "<group>"; };
 		A10000020000000000000060 /* Rdna2Vcn31.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Rdna2Vcn31.hpp; sourceTree = "<group>"; };
+		A10000020000000000000061 /* Rdna2HwLibsSignatures.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Rdna2HwLibsSignatures.hpp; sourceTree = "<group>"; };
+		A10000020000000000000062 /* Rdna2DcnRemapTable.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Rdna2DcnRemapTable.hpp; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -190,6 +192,8 @@
 				A1000002000000000000005D /* Rdna2Display.cpp */,
 				A10000020000000000000060 /* Rdna2Vcn31.hpp */,
 				A1000002000000000000005F /* Rdna2Vcn31.cpp */,
+				A10000020000000000000061 /* Rdna2HwLibsSignatures.hpp */,
+				A10000020000000000000062 /* Rdna2DcnRemapTable.hpp */,
 				A1000002000000000000005A /* Rdna2Gfx103Backend.hpp */,
 				A10000020000000000000059 /* Rdna2Gfx103Backend.cpp */,
 			);

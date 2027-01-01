@@ -11,6 +11,7 @@
 #ifdef KERNEL
 #include <Backends/Rdna2Gfx103/Rdna2Display.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Gfx.hpp>
+#include <Backends/Rdna2Gfx103/Rdna2HwLibsSignatures.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Regs.hpp>
 #include <Backends/Rdna2Gfx103/Rdna2Smu.hpp>
 #include <Core/PatchUtils.hpp>
@@ -141,23 +142,24 @@ void Rdna2Vcn31::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_addres
     gVcnSlice = fw.vcn;
 
     size_t routed = 0U;
-    if (PatchUtils::routeSymbolSafe(patcher, id, "__ZN14AmdTtlServices11getFirmwareEPKcP10_TtlFwInfo",
-                                    reinterpret_cast<mach_vm_address_t>(wrapTtlGetFirmware), gOrgTtlGetFirmware, slide,
-                                    size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "__ZN14AmdTtlServices11getFirmwareEPKcP10_TtlFwInfo",
+                                   kSigTtlGetFirmware, reinterpret_cast<mach_vm_address_t>(wrapTtlGetFirmware),
+                                   gOrgTtlGetFirmware, slide, size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_Phw_SwSmu_PowerGateVcn",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPowerGateVcn), gOrgPowerGateVcn, slide,
-                                    size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_Phw_SwSmu_PowerGateVcn", kSigPowerGateVcn,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPowerGateVcn), gOrgPowerGateVcn, slide,
+                                   size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_Phw_SwSmu_PowerGateJpeg",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPowerGateJpeg), gOrgPowerGateJpeg, slide,
-                                    size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_Phw_SwSmu_PowerGateJpeg", kSigPowerGateJpeg,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPowerGateJpeg), gOrgPowerGateJpeg, slide,
+                                   size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_vbs_post", reinterpret_cast<mach_vm_address_t>(wrapVbsPost),
-                                    gOrgVbsPost, slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_vbs_post", kSigVbsPost,
+                                   reinterpret_cast<mach_vm_address_t>(wrapVbsPost), gOrgVbsPost, slide, size,
+                                   true)) {
         ++routed;
     }
     SYSLOG("TurboAPU", "Rdna2Vcn31: routed %zu/4 HWLibs hooks (vcnSize=%zu)", routed, gVcnSlice.size);

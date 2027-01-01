@@ -9,6 +9,7 @@
 #include <Backends/Rdna2Gfx103/Rdna2Smu.hpp>
 
 #ifdef KERNEL
+#include <Backends/Rdna2Gfx103/Rdna2HwLibsSignatures.hpp>
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_util.hpp>
 #include <IOKit/IOLib.h>
@@ -113,9 +114,9 @@ void Rdna2Smu::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_address_
                                     size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_smu_hw_init",
-                                    reinterpret_cast<mach_vm_address_t>(wrapSmuHwInit), gOrgSmuHwInit, slide, size,
-                                    true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_smu_hw_init", kSigSmuHwInit,
+                                   reinterpret_cast<mach_vm_address_t>(wrapSmuHwInit), gOrgSmuHwInit, slide, size,
+                                   true)) {
         ++routed;
     }
     if (PatchUtils::routeSymbolSafe(patcher, id, "_smu_hw_exit",
@@ -123,19 +124,20 @@ void Rdna2Smu::processHwLibs(KernelPatcher& patcher, size_t id, mach_vm_address_
                                     size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_smu_sw_exit",
-                                    reinterpret_cast<mach_vm_address_t>(wrapSmuReturnZero), gOrgSmuSwExit, slide,
-                                    size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_smu_sw_exit", kSigSmuSwExit,
+                                   reinterpret_cast<mach_vm_address_t>(wrapSmuReturnZero), gOrgSmuSwExit, slide,
+                                   size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_Phw_CommonDynamicState_ApplyClocksAdjustRules",
-                                    reinterpret_cast<mach_vm_address_t>(wrapApplyClocksAdjustReturnOne),
-                                    gOrgApplyClocksAdjust, slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_Phw_CommonDynamicState_ApplyClocksAdjustRules",
+                                   kSigApplyClocksAdjustRules,
+                                   reinterpret_cast<mach_vm_address_t>(wrapApplyClocksAdjustReturnOne),
+                                   gOrgApplyClocksAdjust, slide, size, true)) {
         ++routed;
     }
-    if (PatchUtils::routeSymbolSafe(patcher, id, "_PEM_ExcuteEventChain",
-                                    reinterpret_cast<mach_vm_address_t>(wrapPemExecuteEventChain),
-                                    gOrgPemExecuteEventChain, slide, size, true)) {
+    if (routeHwLibsSymbolOrPattern(patcher, id, "_PEM_ExcuteEventChain", kSigPemExecuteEventChain,
+                                   reinterpret_cast<mach_vm_address_t>(wrapPemExecuteEventChain),
+                                   gOrgPemExecuteEventChain, slide, size, true)) {
         ++routed;
     }
     SYSLOG("TurboAPU", "Rdna2Smu: routed %zu/6 HWLibs hooks", routed);
