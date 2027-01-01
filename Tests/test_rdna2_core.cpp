@@ -259,6 +259,23 @@ void testVcn31AndAudioHelpers() {
     assert(findGc1034DescriptorBlock(buf, sizeof(buf)) == buf + 0x40U);
     stamp(0x400U);
     assert(findGc1034DescriptorBlock(buf, sizeof(buf)) == nullptr);
+
+    // Verify all 9 dual-variant HWLibs signatures carry non-empty primary and legacy13 patterns.
+    for (const HwLibsPattern* sig : {
+             &kSigPspTmrInit,
+             &kSigPcieIpSwInit,
+             &kSigSmuHwInit,
+             &kSigSmuSwExit,
+             &kSigApplyClocksAdjustRules,
+             &kSigPemExecuteEventChain,
+             &kSigTtlGetFirmware,
+             &kSigPowerGateJpeg,
+             &kSigVbsPost,
+         }) {
+        assert(sig->bytes != nullptr && sig->mask != nullptr && sig->length >= 38U);
+        assert(sig->altBytes != nullptr && sig->altMask != nullptr && sig->altLength >= 38U);
+    }
+    assert(kSigPspAsicTypeInit.altBytes == nullptr);
 }
 
 } // namespace
