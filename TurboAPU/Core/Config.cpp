@@ -35,6 +35,11 @@ void Config::init() {
     gConfig.forceOledAux  = hasBootArg("-taoled");
     gConfig.edpPowerDelay = hasBootArg("-taedpdelay");
     gConfig.forceVda      = hasBootArg("-taforcevda");
+    gConfig.vcn1Decode    = !gConfig.disableVda && hasBootArg("-tavcn1");
+    gConfig.vcn1Hevc      = gConfig.vcn1Decode && hasBootArg("-tavcn1hevc");
+    gConfig.vcn1Hevc10    = gConfig.vcn1Decode && hasBootArg("-tavcn1hevc10");
+    gConfig.vcn1AvcEncode = gConfig.vcn1Decode && hasBootArg("-tavcn1avcenc");
+    gConfig.vcn1HevcEncode = gConfig.vcn1Decode && !gConfig.disableHevc && hasBootArg("-tavcn1hevcenc");
     gConfig.forceIgpu        = hasBootArg("-taforceigpu");
     gConfig.unifiedMemory    = hasBootArg("-tauma");
     gConfig.suppressGpuFatal = hasBootArg("-tasuppressgpu");
@@ -71,6 +76,11 @@ void Config::init() {
     }
     if (gConfig.unifiedMemory) {
         SYSLOG("TurboAPU", "boot-arg -tauma: enabling the experimental unified-memory path");
+    }
+    if (gConfig.vcn1Decode) {
+        SYSLOG("TurboAPU", "boot-arg -tavcn1: VCN 1.0 opt-in (hevc=%d hevc10=%d avcenc=%d hevcenc=%d)",
+               gConfig.vcn1Hevc ? 1 : 0, gConfig.vcn1Hevc10 ? 1 : 0, gConfig.vcn1AvcEncode ? 1 : 0,
+               gConfig.vcn1HevcEncode ? 1 : 0);
     }
 }
 

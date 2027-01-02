@@ -35,6 +35,10 @@ PARAM_MAP = {
     None: "PatchParamKind::None",
     "shader_engines": "PatchParamKind::ShaderEngines",
     "addrlib_cs2": "PatchParamKind::AddrLibCs2",
+    "vcn1_decode": "PatchParamKind::Vcn1DecodeGate",
+    "vcn1_encode": "PatchParamKind::Vcn1EncodeGate",
+    "vcn1_hevc_encode": "PatchParamKind::Vcn1HevcEncodeGate",
+    "vcn1_avc_encode": "PatchParamKind::Vcn1AvcEncodeGate",
 }
 
 
@@ -107,7 +111,8 @@ def render_header(arch: str, json_path: pathlib.Path, array_name: str, sha_name:
                 f"{int(var['darwin_min'])}U, {int(var['darwin_max'])}U, "
                 f"{prefix}_pat, {mask_expr}, {pat_len}U, "
                 f"{int(var['anchor_offset'])}U, {int(var['patch_offset'])}U, "
-                f"{prefix}_pch, {patch_len}U"
+                f"{prefix}_pch, {patch_len}U, "
+                f"{int(var.get('file_page_offset', 0))}U"
                 "}"
             )
 

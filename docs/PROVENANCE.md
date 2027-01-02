@@ -141,6 +141,43 @@ reported byte length. The driver retains its original SMU12 message IDs and
 profile percentages. The policy diagnostic reports the existing query and
 write results.
 
+### VCN 1.0 opt-in decode, encode and self-healing path
+
+The VCN 1.0 work in this tree is a port of the independently developed VCN1
+bridge (local TurboAPU 1.0.3) onto the 0.7.5 code base. It is strictly opt-in
+on VCN 1.0 APUs (Raven / Picasso / Raven2) via `-tavcn1` and the per-codec
+`-tavcn1hevc`, `-tavcn1hevc10`, `-tavcn1avcenc` and `-tavcn1hevcenc`
+arguments, and every VCN1 rule or kernel hook is gated so VCN 2.x behaviour
+is unchanged.
+
+User-space rules live in `Specs/user_patches_gfx9.json` with per-rule `source`
+metadata and are compiled into `UserPatchesGfx9.generated.hpp`. They were
+derived from disassembly of `AMDRadeonVADriver2` and `AMDRadeonX5000GLDriver`
+on macOS 13–26:
+
+- `Vcn2DecCommand::writeUvd*` (VCN 2.x → VCN 1.0 UVD register-index remap)
+- `Vcn2EncCommand`, `Vcn2EncAvcCommand`, `Vcn2EncHevcCommand` packet-layout
+  adjustments (packet sizes, opcodes, no-op packet elision)
+- `AvdCapability::checkCapabilityList`, `AvdHevcEncHeaderEncode::encodePPS`,
+  `AvdVcn2HevcHeaderEncode::encodeSliceHeader` and `AVDGetGPUAccelerators`
+  flow-13 routing/capability fixes
+- VCN 1.0 H.264 hardware rate-control stubs from VagaVDA 0.9.34:
+  `Vcn2EncCommand::addPacket` cave hook, `AVDUveAvcDataProcessor::getQPInfo`
+  QP-map handling and the QP-map packet writer
+
+Kernel wrappers in `VcnMediaController` resolve the corresponding X5000 and
+X6000 symbols and only install VCN1-only routes when `gVcn1Mode` is true
+(`profile.vcn == Vcn10` with `-tavcn1*`): `AMDAccelVideoContext`,
+`AMDAccelEventMachine`, `AMDHWChannel`, `AMDVCN2HWEngine`,
+`AMDHWEngine::reset`, reset/replay wrappers, and the bounded
+`*_1_0_wait_for_idle` queue-stop timeout. Shared reset and commit wrappers
+retain upstream VCN 2.x behaviour when `gVcn1Mode` is false.
+
+Validated on a Ryzen 5 3550H (Picasso, VCN 1.0) with macOS 26.7.2 and by the
+host tests in `Tests/test_display_patches.cpp` and
+`Tests/vcn_repro/{ring,fence,replay}.py`; the VCN 2.x path is covered by the
+existing VCN2 reproduction suites.
+
 ## 3. Verifying Against Local macOS Binaries
 
 Apple system binaries (`SystemKernelExtensions.kc` and `dyld_shared_cache`) are not distributed with this repository. Developers can link or extract read-only samples from their own macOS installation (or a mounted macOS volume) to reproduce every signature and symbol offset documented in [Specs/README.md](../Specs/README.md) and `Specs/user_patches_gfx9.json`:

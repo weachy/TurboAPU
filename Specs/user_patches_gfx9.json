@@ -9,13 +9,29 @@
       "max_hits": 5,
       "core_min_hits": 3,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver", "AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver",
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Addr::V2::Gfx9Lib::HwlConvertChipFamily",
         "verified_offsets": {
-          "13.6.2": {"MTL": "0x186cd0", "VA2": "0x7ee70"},
-          "14.6.0": {"MTL": "0x17c0c0", "VA2": "0x794f0"},
-          "15.8.3": {"MTL": "0x176570", "VA2": "0x77770"},
-          "26.7.1": {"MTL": "0x6b70", "VA2": "0x2b00"}
+          "13.6.2": {
+            "MTL": "0x186cd0",
+            "VA2": "0x7ee70"
+          },
+          "14.6.0": {
+            "MTL": "0x17c0c0",
+            "VA2": "0x794f0"
+          },
+          "15.8.3": {
+            "MTL": "0x176570",
+            "VA2": "0x77770"
+          },
+          "26.7.1": {
+            "MTL": "0x6b70",
+            "VA2": "0x2b00"
+          }
         }
       },
       "variants": [
@@ -39,7 +55,10 @@
         }
       ],
       "verify": {
-        "images": ["MTL", "VA2"],
+        "images": [
+          "MTL",
+          "VA2"
+        ],
         "min_hits_per_image": 1
       }
     },
@@ -49,7 +68,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "GFX9 dual-source / RBPlus capability gate",
         "verified_offsets": {
           "13.6.2": "0x60245",
@@ -69,7 +90,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -79,7 +102,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "GFX9 dual-source / RBPlus capability gate (macOS 26+)",
         "verified_offsets": {
           "26.7.1": "0x296fa"
@@ -97,7 +122,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -107,7 +134,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "GFX9 allowRBPlus bit-test",
         "verified_offsets": {
           "13.6.2": "0x60271",
@@ -126,7 +155,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -136,7 +167,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "GFX9 allowRBPlus bit-mask test (macOS 15)",
         "verified_offsets": {
           "15.8.3": "0x5c189"
@@ -154,7 +187,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -164,7 +199,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "GFX9 allowRBPlus bit-mask test (macOS 26+)",
         "verified_offsets": {
           "26.7.1": "0x2971b"
@@ -182,7 +219,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -193,15 +232,41 @@
       "max_hits": 3,
       "dynamic_param": "shader_engines",
       "source": {
-        "binaries": ["AMDRadeonX5000GLDriver"],
+        "binaries": [
+          "AMDRadeonX5000GLDriver"
+        ],
         "symbol": "gfx9_HwInfoInitData (numShaderEngines)",
         "verified_offsets": {
-          "13.6.7": ["0xe325", "0xe378", "0xe3b8"],
-          "14.3": ["0xe127", "0xe172", "0xe1af"],
-          "14.8.9": ["0xeb17", "0xeb62", "0xeb9f"],
-          "15.6": ["0xe07b", "0xe0c6", "0xe103"],
-          "15.8.1": ["0xe07b", "0xe0c6", "0xe103"],
-          "26.7.1": ["0xe0bb", "0xe106", "0xe143"]
+          "13.6.7": [
+            "0xe325",
+            "0xe378",
+            "0xe3b8"
+          ],
+          "14.3": [
+            "0xe127",
+            "0xe172",
+            "0xe1af"
+          ],
+          "14.8.9": [
+            "0xeb17",
+            "0xeb62",
+            "0xeb9f"
+          ],
+          "15.6": [
+            "0xe07b",
+            "0xe0c6",
+            "0xe103"
+          ],
+          "15.8.1": [
+            "0xe07b",
+            "0xe0c6",
+            "0xe103"
+          ],
+          "26.7.1": [
+            "0xe0bb",
+            "0xe106",
+            "0xe143"
+          ]
         }
       },
       "variants": [
@@ -216,7 +281,9 @@
         }
       ],
       "verify": {
-        "images": ["GL"],
+        "images": [
+          "GL"
+        ],
         "hits_per_image": 3
       }
     },
@@ -226,7 +293,9 @@
       "target": "gl_driver",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000GLDriver"],
+        "binaries": [
+          "AMDRadeonX5000GLDriver"
+        ],
         "symbol": "_glrAMD_GFX9_UpdateHwCbDualQuadMode",
         "verified_offsets": {
           "13.6.7": "0x8375",
@@ -249,7 +318,9 @@
         }
       ],
       "verify": {
-        "images": ["GL"],
+        "images": [
+          "GL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -260,13 +331,31 @@
       "max_hits": 3,
       "dynamic_param": "shader_engines",
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "gfx9_HwInfoInitData (numShaderEngines)",
         "verified_offsets": {
-          "13.6.2": ["0x9e0b6", "0x9e109", "0x9e149"],
-          "14.6.0": ["0x99bed", "0x99c38", "0x99c75"],
-          "15.8.3": ["0x98517", "0x98562", "0x9859f"],
-          "26.7.1": ["0x611b", "0x6166", "0x61a3"]
+          "13.6.2": [
+            "0x9e0b6",
+            "0x9e109",
+            "0x9e149"
+          ],
+          "14.6.0": [
+            "0x99bed",
+            "0x99c38",
+            "0x99c75"
+          ],
+          "15.8.3": [
+            "0x98517",
+            "0x98562",
+            "0x9859f"
+          ],
+          "26.7.1": [
+            "0x611b",
+            "0x6166",
+            "0x61a3"
+          ]
         }
       },
       "variants": [
@@ -281,7 +370,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 3,
         "check_page_coverage": true
       }
@@ -292,13 +383,28 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "VAAcceleratorInfo::identify",
         "verified_offsets": {
-          "13.6.2": {"VA1": "0x4914", "VA2": "0x4914"},
-          "14.6.0": {"VA1": "0x1541", "VA2": "0x1541"},
-          "15.8.3": {"VA1": "0xb91", "VA2": "0xb91"},
-          "26.7.1": {"VA1": "0xb91", "VA2": "0xf49"}
+          "13.6.2": {
+            "VA1": "0x4914",
+            "VA2": "0x4914"
+          },
+          "14.6.0": {
+            "VA1": "0x1541",
+            "VA2": "0x1541"
+          },
+          "15.8.3": {
+            "VA1": "0xb91",
+            "VA2": "0xb91"
+          },
+          "26.7.1": {
+            "VA1": "0xb91",
+            "VA2": "0xf49"
+          }
         }
       },
       "variants": [
@@ -313,7 +419,10 @@
         }
       ],
       "verify": {
-        "images": ["VA1", "VA2"],
+        "images": [
+          "VA1",
+          "VA2"
+        ],
         "hits_per_image": 1
       }
     },
@@ -323,13 +432,28 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "VAAddrLibInterface::init (chipFamily)",
         "verified_offsets": {
-          "13.6.2": {"VA1": "0x61c2", "VA2": "0x61c2"},
-          "14.6.0": {"VA1": "0x2d9c", "VA2": "0x2d9c"},
-          "15.8.3": {"VA1": "0x2449", "VA2": "0x2449"},
-          "26.7.1": {"VA1": "0x2449", "VA2": "0x24a9"}
+          "13.6.2": {
+            "VA1": "0x61c2",
+            "VA2": "0x61c2"
+          },
+          "14.6.0": {
+            "VA1": "0x2d9c",
+            "VA2": "0x2d9c"
+          },
+          "15.8.3": {
+            "VA1": "0x2449",
+            "VA2": "0x2449"
+          },
+          "26.7.1": {
+            "VA1": "0x2449",
+            "VA2": "0x24a9"
+          }
         }
       },
       "variants": [
@@ -344,7 +468,10 @@
         }
       ],
       "verify": {
-        "images": ["VA1", "VA2"],
+        "images": [
+          "VA1",
+          "VA2"
+        ],
         "hits_per_image": 1
       }
     },
@@ -354,7 +481,10 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "VAAddrLibInterface::init (family, post vda-addrlib-init-chip)"
       },
       "variants": [
@@ -378,12 +508,24 @@
       "target": "shared_cache",
       "max_hits": 5,
       "source": {
-        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Addr::Lib::Create",
         "verified_offsets": {
-          "14.6.0": {"VA1": "0x63c13", "VA2": "0x63c13"},
-          "15.8.3": {"VA1": "0x61c63", "VA2": "0x61c63"},
-          "26.7.1": {"VA1": "0x61093", "VA2": "0x26f3"}
+          "14.6.0": {
+            "VA1": "0x63c13",
+            "VA2": "0x63c13"
+          },
+          "15.8.3": {
+            "VA1": "0x61c63",
+            "VA2": "0x61c63"
+          },
+          "26.7.1": {
+            "VA1": "0x61093",
+            "VA2": "0x26f3"
+          }
         }
       },
       "variants": [
@@ -398,7 +540,10 @@
         }
       ],
       "verify": {
-        "images": ["VA1", "VA2"],
+        "images": [
+          "VA1",
+          "VA2"
+        ],
         "hits_per_image": 1
       }
     },
@@ -408,13 +553,27 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "VAFactory::createGraphicsEngine / createImageBlt",
         "verified_offsets": {
-          "13.6.2": ["0xdc64", "0xdcfd"],
-          "14.6.0": ["0xa710", "0xa7a9"],
-          "15.8.3": ["0x9bd0", "0x9c69"],
-          "26.7.1": ["0xe1a8", "0xe241"]
+          "13.6.2": [
+            "0xdc64",
+            "0xdcfd"
+          ],
+          "14.6.0": [
+            "0xa710",
+            "0xa7a9"
+          ],
+          "15.8.3": [
+            "0x9bd0",
+            "0x9c69"
+          ],
+          "26.7.1": [
+            "0xe1a8",
+            "0xe241"
+          ]
         }
       },
       "variants": [
@@ -429,7 +588,9 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
+        "images": [
+          "VA2"
+        ],
         "hits_per_image": 2
       }
     },
@@ -439,13 +600,31 @@
       "target": "shared_cache",
       "max_hits": 3,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "VAFactory color/dither/deblock processors",
         "verified_offsets": {
-          "13.6.2": ["0xda14", "0xdad6", "0xdb58"],
-          "14.6.0": ["0xa4c0", "0xa582", "0xa604"],
-          "15.8.3": ["0x9980", "0x9a42", "0x9ac4"],
-          "26.7.1": ["0xdf58", "0xe01a", "0xe09c"]
+          "13.6.2": [
+            "0xda14",
+            "0xdad6",
+            "0xdb58"
+          ],
+          "14.6.0": [
+            "0xa4c0",
+            "0xa582",
+            "0xa604"
+          ],
+          "15.8.3": [
+            "0x9980",
+            "0x9a42",
+            "0x9ac4"
+          ],
+          "26.7.1": [
+            "0xdf58",
+            "0xe01a",
+            "0xe09c"
+          ]
         }
       },
       "variants": [
@@ -460,7 +639,9 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
+        "images": [
+          "VA2"
+        ],
         "hits_per_image": 3
       }
     },
@@ -468,10 +649,12 @@
       "id": "vda-enc-feedback-stride",
       "group": "vda",
       "target": "shared_cache",
-      "max_hits": 1,
+      "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
-        "symbol": "Vcn2EncCommand::getFeedbackSize",
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::getFeedbackSize / Vcn3EncCommand::getFeedbackSize",
         "verified_offsets": {
           "13.6.2": "0x4cfb4",
           "14.6.0": "0x499f4",
@@ -491,8 +674,10 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
-        "hits_per_image": 1
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 2
       }
     },
     {
@@ -501,13 +686,27 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "AVDVcn2(Avc/Hevc)EncDataProcessor::ProcessEncodeStatus",
         "verified_offsets": {
-          "13.6.2": ["0x4e63c", "0x4f7ee"],
-          "14.6.0": ["0x4b0a1", "0x4c279"],
-          "15.8.3": ["0x49623", "0x4a829"],
-          "26.7.1": ["0x4c71b", "0x4d8e1"]
+          "13.6.2": [
+            "0x4e63c",
+            "0x4f7ee"
+          ],
+          "14.6.0": [
+            "0x4b0a1",
+            "0x4c279"
+          ],
+          "15.8.3": [
+            "0x49623",
+            "0x4a829"
+          ],
+          "26.7.1": [
+            "0x4c71b",
+            "0x4d8e1"
+          ]
         }
       },
       "variants": [
@@ -531,7 +730,9 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
+        "images": [
+          "VA2"
+        ],
         "hits_per_image": 2
       }
     },
@@ -541,7 +742,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AppleGVA"],
+        "binaries": [
+          "AppleGVA"
+        ],
         "symbol": "AVDGetGPUAccelerators",
         "verified_offsets": {
           "13.6.2": "0x26bdb",
@@ -589,7 +792,9 @@
         }
       ],
       "verify": {
-        "images": ["GVA"],
+        "images": [
+          "GVA"
+        ],
         "hits_per_image": 1
       }
     },
@@ -599,7 +804,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["VideoToolbox"],
+        "binaries": [
+          "VideoToolbox"
+        ],
         "symbol": "_VTIsMetalDeviceSlotted",
         "verified_offsets": {
           "13.6.2": "0x51a6",
@@ -620,7 +827,9 @@
         }
       ],
       "verify": {
-        "images": ["VT"],
+        "images": [
+          "VT"
+        ],
         "hits_per_image": 1
       }
     },
@@ -630,13 +839,28 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Gfx9ConvertChipFamilyVegaToRV",
         "verified_offsets": {
-          "13.6.2": {"VA1": "0x7ee70", "VA2": "0x7ee70"},
-          "14.6.0": {"VA1": "0x794f0", "VA2": "0x794f0"},
-          "15.8.3": {"VA1": "0x77770", "VA2": "0x77770"},
-          "26.7.1": {"VA1": "0x76ba0", "VA2": "0x2b00"}
+          "13.6.2": {
+            "VA1": "0x7ee70",
+            "VA2": "0x7ee70"
+          },
+          "14.6.0": {
+            "VA1": "0x794f0",
+            "VA2": "0x794f0"
+          },
+          "15.8.3": {
+            "VA1": "0x77770",
+            "VA2": "0x77770"
+          },
+          "26.7.1": {
+            "VA1": "0x76ba0",
+            "VA2": "0x2b00"
+          }
         }
       },
       "variants": [
@@ -660,7 +884,10 @@
         }
       ],
       "verify": {
-        "images": ["VA1", "VA2"],
+        "images": [
+          "VA1",
+          "VA2"
+        ],
         "hits_per_image": 1
       }
     },
@@ -670,13 +897,27 @@
       "target": "shared_cache",
       "max_hits": 2,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Vcn2Encoder::setEncodeParams",
         "verified_offsets": {
-          "13.6.2": ["0x4baf8", "0x50b40"],
-          "14.6.0": ["0x48526", "0x4d622"],
-          "15.8.3": ["0x46af5", "0x4bba1"],
-          "26.7.1": ["0x49c4f", "0x4ec3f"]
+          "13.6.2": [
+            "0x4baf8",
+            "0x50b40"
+          ],
+          "14.6.0": [
+            "0x48526",
+            "0x4d622"
+          ],
+          "15.8.3": [
+            "0x46af5",
+            "0x4bba1"
+          ],
+          "26.7.1": [
+            "0x49c4f",
+            "0x4ec3f"
+          ]
         }
       },
       "variants": [
@@ -700,7 +941,9 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
+        "images": [
+          "VA2"
+        ],
         "hits_per_image": 2
       }
     },
@@ -710,7 +953,9 @@
       "target": "gl_driver",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000GLDriver"],
+        "binaries": [
+          "AMDRadeonX5000GLDriver"
+        ],
         "symbol": "_gldExecuteKernel",
         "verified_offsets": {
           "13.6.7": "0x55249",
@@ -756,7 +1001,9 @@
         }
       ],
       "verify": {
-        "images": ["GL"],
+        "images": [
+          "GL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -766,7 +1013,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Vcn2EncCommand::Vcn2EncCommand",
         "verified_offsets": {
           "13.6.2": "0x4c5b8",
@@ -787,7 +1036,9 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
+        "images": [
+          "VA2"
+        ],
         "hits_per_image": 1
       }
     },
@@ -797,7 +1048,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Vcn2EncCommand::Vcn2EncCommand (zero-init size)",
         "verified_offsets": {
           "13.6.2": "0x4c5c8",
@@ -818,7 +1071,9 @@
         }
       ],
       "verify": {
-        "images": ["VA2"],
+        "images": [
+          "VA2"
+        ],
         "hits_per_image": 1
       }
     },
@@ -828,7 +1083,9 @@
       "target": "shared_cache",
       "max_hits": 1,
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver"
+        ],
         "symbol": "amdMtl_HWL_InitUBMHwRegFields",
         "verified_offsets": {
           "14.6.0": "0x6d0d6",
@@ -848,7 +1105,9 @@
         }
       ],
       "verify": {
-        "images": ["MTL"],
+        "images": [
+          "MTL"
+        ],
         "hits_per_image": 1
       }
     },
@@ -860,7 +1119,11 @@
       "core_min_hits": 1,
       "dynamic_param": "addrlib_cs2",
       "source": {
-        "binaries": ["AMDRadeonX5000MTLDriver", "AMDRadeonVADriver", "AMDRadeonVADriver2"],
+        "binaries": [
+          "AMDRadeonX5000MTLDriver",
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
         "symbol": "Addr::V2::Gfx9Lib::HwlConvertChipFamily (cs[2] alignment flags)"
       },
       "variants": [
@@ -877,6 +1140,1595 @@
       "verify": {
         "skip_static": true
       }
+    },
+    {
+      "id": "vcn1-uvd-gpcom-data0",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 2,
+      "dynamic_param": "vcn1_decode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2DecCommand::writeUvdGpcomVcpuData0 (VCN2->VCN1 register index remap)",
+        "verified_offsets": {
+          "26.7.1": {
+            "VA1": "0x457f0",
+            "VA2": "0x49480"
+          }
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 22,
+          "darwin_max": 99,
+          "pattern": "554889E54156530000000000488B07BE04050000FF5020",
+          "mask": "FFFFFFFFFFFFFF0000000000FFFFFFFFFFFFFFFFFFFFFF",
+          "anchor_offset": 15,
+          "patch_offset": 16,
+          "patch": "C4810000"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-uvd-gpcom-data1",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 2,
+      "dynamic_param": "vcn1_decode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2DecCommand::writeUvdGpcomVcpuData1 (VCN2->VCN1 register index remap)",
+        "verified_offsets": {
+          "26.7.1": {
+            "VA1": "0x4581a",
+            "VA2": "0x494aa"
+          }
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 22,
+          "darwin_max": 99,
+          "pattern": "554889E54156530000000000488B07BE05050000FF5020",
+          "mask": "FFFFFFFFFFFFFF0000000000FFFFFFFFFFFFFFFFFFFFFF",
+          "anchor_offset": 15,
+          "patch_offset": 16,
+          "patch": "C5810000"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-uvd-gpcom-cmd",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 2,
+      "dynamic_param": "vcn1_decode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2DecCommand::writeUvdGpcomVcpuCmd (VCN2->VCN1 register index remap)",
+        "verified_offsets": {
+          "26.7.1": {
+            "VA1": "0x45844",
+            "VA2": "0x494d4"
+          }
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 22,
+          "darwin_max": 99,
+          "pattern": "554889E54156530000000000488B07BE03050000FF5020",
+          "mask": "FFFFFFFFFFFFFF0000000000FFFFFFFFFFFFFFFFFFFFFF",
+          "anchor_offset": 15,
+          "patch_offset": 16,
+          "patch": "C3810000"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-uvd-engine-start",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 2,
+      "dynamic_param": "vcn1_decode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2DecCommand::writeUvdEngineStart (VCN2->VCN1 register index remap)",
+        "verified_offsets": {
+          "26.7.1": {
+            "VA1": "0x45870",
+            "VA2": "0x49500"
+          }
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 22,
+          "darwin_max": 99,
+          "pattern": "554889E553504889FB488B07BE06050000FF5020",
+          "mask": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+          "anchor_offset": 12,
+          "patch_offset": 13,
+          "patch": "C6810000"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-uvd-noop",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 2,
+      "dynamic_param": "vcn1_decode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver",
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2DecCommand::writeUvdNoOp (VCN2->VCN1 register index remap)",
+        "verified_offsets": {
+          "26.7.1": {
+            "VA1": "0x4589c",
+            "VA2": "0x4952c"
+          }
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 22,
+          "darwin_max": 99,
+          "pattern": "554889E553504889FB488B07BE3F050000FF5020",
+          "mask": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+          "anchor_offset": 12,
+          "patch_offset": 13,
+          "patch": "FF810000"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-noop-input-format",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addInputFormatPacket -> ret 0 (VCN1 skips VCN2 input-format packet)",
+        "verified_offsets": {
+          "26.7.2": "0x4b178"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8F88050000BE0C000000BA1C0000005DE98959FFFF90",
+          "anchor_offset": 12,
+          "patch_offset": 0,
+          "patch": "31C0C3",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-noop-output-format",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addOutputFormatPacket -> ret 0 (VCN1 skips VCN2 output-format packet)",
+        "verified_offsets": {
+          "26.7.2": "0x4b194"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8FA4050000BE0D000000BA100000005DE96D59FFFF90",
+          "anchor_offset": 12,
+          "patch_offset": 0,
+          "patch": "31C0C3",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-noop-efc",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addEfcPacket -> ret 0 (VCN1 skips VCN2 EFC packet)",
+        "verified_offsets": {
+          "26.7.2": "0x4b1b0"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E54883EC30C5F857C04C8D45D8C4C17C114008488D8FB405000049C70001000000488B46584989401841C7401401000000BE0E000000BA10000000C5F877E88459FFFF4883C4305DC3",
+          "anchor_offset": 7,
+          "patch_offset": 0,
+          "patch": "31C0C3",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-slice-header",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addSliceHeaderPacket size 0x0B->0x0A (VCN1 packet layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4b15c"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8FDC000000BE0B000000BAC00000005DE9A559FFFF",
+          "anchor_offset": 11,
+          "patch_offset": 11,
+          "patch": "BE0A000000BAC0000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-intra-refresh",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addIntraRefreshPacket size 0x10->0x0C (VCN1 packet layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4b1fc"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8FC8010000BE10000000BA0C0000005DE90559FFFF",
+          "anchor_offset": 11,
+          "patch_offset": 11,
+          "patch": "BE0C000000BA0C000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-context-buffer",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addContextBufferPacket size 0x11->0x0D, type 0x258->0x24C (VCN1 packet layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4b22e"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "488D8FD401000049C70001000000488B46284989401841C7401401000000BE11000000BA58020000",
+          "anchor_offset": 30,
+          "patch_offset": 30,
+          "patch": "BE0D000000BA4C020000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-feedback-buffer",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addFeedbackBufferPacket size 0x15->0x10 (VCN1 packet layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4b2d4"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E54883EC30C5F857C04C8D45D8C4C17C114008488D8F4004000048B80200000001000000498900488B464049894018BE15000000BA14000000C5F877E86258FFFF4883",
+          "anchor_offset": 50,
+          "patch_offset": 50,
+          "patch": "BE10000000BA14000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-bitstream-buffer",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addBitstreamBufferPacket size 0x12->0x0E (VCN1 packet layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4b33a"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E54883EC30C5F857C04C8D45D8C4C17C114008488D8F2C04000048B80200000001000000498900488B463849894018BE12000000BA14000000C5F877E8FC57FFFF4883",
+          "anchor_offset": 50,
+          "patch_offset": 50,
+          "patch": "BE0E000000BA14000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-encode",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addEncodePacket size 0x0F->0x0B (VCN1 packet layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4b3c6"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "488D8F9C010000488B46304C8D45D849894018BE0F000000BA2C000000",
+          "anchor_offset": 19,
+          "patch_offset": 19,
+          "patch": "BE0B000000BA2C000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-hevc-skip-hw-inst",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_hevc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncHevcCommand::buildGeneralCommand skip HEVC HW-specific-instruction packet (jne->jmp)",
+        "verified_offsets": {
+          "26.7.2": "0x4bb82"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "41807E1A01751C488D8BD40800004889DFBE01001010BA88",
+          "anchor_offset": 5,
+          "patch_offset": 5,
+          "patch": "EB",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-hevc-buildgen-misc-size",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_hevc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncHevcCommand::buildGeneralCommand HEVC spec-misc packet size 0x1C->0x18 (VCN1 layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4bba5"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "41807E1001751C488D8BB80800004889DFBE03001000BA1C000000E8574FFFFF",
+          "anchor_offset": 17,
+          "patch_offset": 17,
+          "patch": "BE03001000BA18000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-hevc-deblock-size",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_hevc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncHevcCommand::addHevcDeblockFilterPacket size 0x1C->0x18 (VCN1 layout)",
+        "verified_offsets": {
+          "26.7.2": "0x4bdb8"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8FB8080000BE03001000BA1C0000005DE9494DFFFF90",
+          "anchor_offset": 11,
+          "patch_offset": 11,
+          "patch": "BE03001000BA18000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-hevc-noop-hw-inst",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_hevc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncHevcCommand::addHevcHwSpecificInstPacket -> ret 0 (VCN1 skips packet)",
+        "verified_offsets": {
+          "26.7.2": "0x4bd9c"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8FD4080000BE01001010BA880000005DE9654DFFFF90",
+          "anchor_offset": 7,
+          "patch_offset": 0,
+          "patch": "31C0C3",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-cap-max-dim-0",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdCapability::checkCapabilityList max codec dimension check #0 -> 4096",
+        "verified_offsets": {
+          "26.7.2": "0x5d3d1"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "458B7224448BBB14B300004539FE410F97C4",
+          "anchor_offset": 6,
+          "patch_offset": 4,
+          "patch": "41BF0010000090"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_decode"
+    },
+    {
+      "id": "vda-cap-max-dim-1",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdCapability::checkCapabilityList max codec dimension check #1 -> 4096",
+        "verified_offsets": {
+          "26.7.2": "0x5d47b"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "448B9B54B3000045395A24410F97",
+          "anchor_offset": 2,
+          "patch_offset": 0,
+          "patch": "41BB0010000090"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_decode"
+    },
+    {
+      "id": "vda-cap-max-dim-2",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdCapability::checkCapabilityList max codec dimension check #2 -> 4096",
+        "verified_offsets": {
+          "26.7.2": "0x5d50d"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "448B9B5CB3000045395A24410F97",
+          "anchor_offset": 2,
+          "patch_offset": 0,
+          "patch": "41BB0010000090"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_decode"
+    },
+    {
+      "id": "vda-cap-level-field",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdCapability::checkCapabilityList read level field 0xB324 instead of 0xB320",
+        "verified_offsets": {
+          "26.7.2": "0x5d5e5"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "8B8320B300004139C3410F97C6",
+          "anchor_offset": 3,
+          "patch_offset": 0,
+          "patch": "8B8324B30000"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_decode"
+    },
+    {
+      "id": "vda-cap-max-dim-3",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdCapability::checkCapabilityList max codec dimension check #3 -> 0x1100",
+        "verified_offsets": {
+          "26.7.2": "0x5d600"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "458B72248B8328B300004139C6410F97C7",
+          "anchor_offset": 7,
+          "patch_offset": 4,
+          "patch": "B80011000090"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_decode"
+    },
+    {
+      "id": "vda-cap-hevc-8k",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdCapability::checkCapabilityList HEVC 8K capability mask",
+        "verified_offsets": {
+          "26.7.2": "0x5d624"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "450FAFFE448BA304B300004539E7410F97C7",
+          "anchor_offset": 8,
+          "patch_offset": 4,
+          "patch": "41BC0000200290"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_decode"
+    },
+    {
+      "id": "vda-enc-hevc-slice-delta-cb",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 6,
+      "core_min_hits": 3,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdVcn2HevcHeaderEncode::encodeSliceHeader Cb slice delta -> 0",
+        "verified_offsets": {
+          "26.7.2": [
+            "0x28d9b",
+            "0x475d2",
+            "0x53c75"
+          ]
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "807830007421418BB784070000",
+          "anchor_offset": 8,
+          "patch_offset": 6,
+          "patch": "31F69090909090"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 3
+      },
+      "dynamic_param": "vcn1_hevc_encode"
+    },
+    {
+      "id": "vda-enc-hevc-slice-delta-cr",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 5,
+      "core_min_hits": 3,
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdVcn2HevcHeaderEncode::encodeSliceHeader Cr slice delta -> 0",
+        "verified_offsets": {
+          "26.7.2": [
+            "0x28d9b",
+            "0x475d2",
+            "0x53c75"
+          ]
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "418BB788070000",
+          "anchor_offset": 2,
+          "patch_offset": 0,
+          "patch": "31F69090909090"
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA1",
+          "VA2"
+        ],
+        "hits_per_image": 3
+      },
+      "dynamic_param": "vcn1_hevc_encode"
+    },
+    {
+      "id": "vcn1-enc-hevc-pps-no-cu-qp-delta-flag",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_hevc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdHevcEncHeaderEncode::encodePPS: force cu_qp_delta_enabled_flag=0 (VCN1 firmware emits no per-CU cu_qp_delta in CABAC; Apple VCN2 emits it)",
+        "verified_offsets": {
+          "26.7.2": "0x27c81"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "498B7F10410FB6742422BA01000000",
+          "anchor_offset": 4,
+          "patch_offset": 4,
+          "patch": "31F690909090",
+          "file_page_offset": 280129536
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-hevc-pps-skip-cu-qp-delta-depth",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_hevc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AvdHevcEncHeaderEncode::encodePPS: skip diff_cu_qp_delta_depth ue(v) write (cu_qp_delta_enabled_flag forced 0)",
+        "verified_offsets": {
+          "26.7.2": "0x27c97"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "41807C242200740E498B7F10418B742424",
+          "anchor_offset": 6,
+          "patch_offset": 6,
+          "patch": "EB0E",
+          "file_page_offset": 280129536
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "gva-flow13-compare",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AppleGVA"
+        ],
+        "symbol": "AVDGetGPUAccelerators: flow selector cmp r15d,0xB -> 0xD so the existing AVC-encode gate matches flow 13 (VCPEnc/AVFQTXENC H.264 hardware encoder)",
+        "verified_offsets": {
+          "26.7.2": "0x23d8f"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "4183FF0B400F94C64183FF02",
+          "mask": "FFFFFF00FFFFFFFFFFFFFFFF",
+          "anchor_offset": 0,
+          "patch_offset": 3,
+          "patch": "0D"
+        }
+      ],
+      "verify": {
+        "images": [
+          "GVA"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_avc_encode"
+    },
+    {
+      "id": "gva-force-flow13-accel",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "source": {
+        "binaries": [
+          "AppleGVA"
+        ],
+        "symbol": "AVDGetGPUAccelerators: (test sil,r13b -> test sil,sil) force-AMD for flow 13 without pref; also restores test al,al after gvaForceAMDKE patch (0C 01 -> 84 C0) so other flows keep 0.7.15 software-fallback behaviour",
+        "verified_offsets": {
+          "26.7.2": "0x23da2"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 99,
+          "pattern": "4183FF0E0F94C14484EE0F85A200000084C00F859A0000002295CFFEFFFF0F858E000000",
+          "mask": "FFFFFFFFFFFFFF000000FFFFFFFFFFFF0000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+          "anchor_offset": 0,
+          "patch_offset": 7,
+          "patch": "4084F60F85A200000084C0"
+        }
+      ],
+      "verify": {
+        "images": [
+          "GVA"
+        ],
+        "hits_per_image": 1
+      },
+      "dynamic_param": "vcn1_avc_encode"
+    },
+    {
+      "id": "vcn1-enc-avc-skip-hw-inst",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncAvcCommand::buildGeneralCommand skip AVC HW-specific-instruction packet 0x10200001 (jne->jmp)",
+        "verified_offsets": {
+          "26.7.2": "0x4b6d0"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "41807E1901751C488D8B480800004889DFBE01002010BA48000000",
+          "anchor_offset": 5,
+          "patch_offset": 5,
+          "patch": "EB",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-avc-noop-hw-inst",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncAvcCommand::addAvcHwSpecificInstPacket -> ret 0 (VCN1 skips 0x10200001 packet)",
+        "verified_offsets": {
+          "26.7.2": "0x4b90e"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5488D8F48080000BE01002010BA480000005DE9",
+          "anchor_offset": 7,
+          "patch_offset": 0,
+          "patch": "31C0C3",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-pkt-qp-map",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addQPMapPacket -> VCN1 QP map opcode 0x21 len 0x10 payload {type=0 (NONE; hardware RC active),addr_hi,addr_lo,pitch=0}",
+        "verified_offsets": {
+          "26.7.2": "0x4b452"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E54883EC40488D4DF448C7410400000000C5F857C04C8D45C8C4C17C114008C7010200000048B80200000001000000498900488B46604989401841C7401401000000BE14000000BA0C000000",
+          "anchor_offset": 0,
+          "patch_offset": 0,
+          "patch": "554889E54883EC40488D4DEC31C089410489410CC5F857C04C8D45C8C4C17C114008C7010000000048B80200000001000000498900488B46604989401841C7401401000000BE21000000BA10000000",
+          "file_page_offset": 280276992
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-qp-map-delta",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AVDUveAvcDataProcessor::getQPInfo+0x6e (0x478ba) QP widen loop -> jmp cave: subtract slice base QP 26 (0x1a) from each per-MB QP so VCN1 delta-semantics map yields absolute QP",
+        "verified_offsets": {
+          "26.7.2": "0x4784c"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "31C0410FB60C0441890C8648FFC04939C575EF488B3B4C89F64C89FAE89FFD03",
+          "anchor_offset": 22,
+          "patch_offset": 0,
+          "patch": "E941F404009090909090909090909090909090",
+          "file_page_offset": 280260608
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-qp-map-delta-stub",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96d00: getQPInfo widen loop replacement: copy GVA u8 per-MB absolute QP unchanged into int32 QPMap (no subtraction), jmp back 0x478cd",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 1472,
+          "patch": "31C0410FB60C0490909041890C8648FFC04939C575ECE9B20BFBFF",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-qp-sliceqp-hook",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "AVDUveAvcDataProcessor::getQPInfo entry (0x4785e mov rax,[rax+0x328]) -> jmp cave 0x96d40: load db, ebp=db[0x10] (GVA slice base QP), store SliceQPInfo.qp=[rdx] so checkRateControlPerPicUpdate pushes it into rc_per_pic pkt id8 qp_obs",
+        "verified_offsets": {
+          "26.7.2": "0x4784c"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "488B4620488B80280300004885C90F84",
+          "anchor_offset": 4,
+          "patch_offset": 4,
+          "patch": "E9DDF404009090",
+          "file_page_offset": 280260608
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vcn1-enc-qp-sliceqp-stub",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96d40: mov rax,[rax+0x328]; mov ebp,[rax+0x10]; mov [rdx],ebp; jmp 0x47865",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 1536,
+          "patch": "488B80280300008B6810892AE9140BFBFF",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-probe-pkt-hook",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "Vcn2EncCommand::addPacket (0x40b1c) -> jmp cave 0x96e00 (VCN1 hardware RC packet rewrite stub)",
+        "verified_offsets": {
+          "26.7.2": "0x40b1c"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "554889E5415741564155415453504989",
+          "anchor_offset": 0,
+          "patch_offset": 0,
+          "patch": "E9DF620500909090909090909090",
+          "file_page_offset": 280231936
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-probe-pkt-stub-1",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96e00: part 1 addPacket hook trampoline -> jmp 0x96900 VCN1 RC stub",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 1728,
+          "patch": "e9fbfaffff9090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-probe-pkt-stub-2",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96e00: part 2 addPacket hook trampoline -> jmp 0x96900 VCN1 RC stub",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 1840,
+          "patch": "90909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-probe-pkt-stub-3",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96e00: part 3 addPacket hook trampoline -> jmp 0x96900 VCN1 RC stub",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 1952,
+          "patch": "90909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-probe-pkt-stub-4",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96e00: part 4 addPacket hook trampoline -> jmp 0x96900 VCN1 RC stub",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 2064,
+          "patch": "909090909090909090",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-rc-probe-logger",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96780: op6 rc probe logger (in-place hook at 0x96f07 over mov dword [rdi+0xa4],0 = E9+nops): replay store, append 24B rec {qp_raw=[rdi+0xa8]; target=[rdi+0x88]; fps_num=[rdi+0x90]; fps_den=[rdi+0x94]; peak=[rdi+0x8c]; magic=(method<<16)|0x919} to videoencoder/vrc20.bin, jmp 0x96f11",
+        "verified_offsets": {
+          "26.7.2": "0x96740"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 64,
+          "patch": "4883ec20c787a4000000000000008b87a80000008904248b8788000000894424048b8790000000894424088b87940000008944240c8b878c000000894424108b8780000000c1e0100d1909000089442414488d3da8000000be09020000baa4010000b8050000020f0585c0781889c74889e6ba18000000b8040000020f05b8060000020f054883c420e903070000",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-rc-probe-path",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96880: path string for rc probe log (vrc20.bin)",
+        "verified_offsets": {
+          "26.7.2": "0x96740"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 320,
+          "patch": "2f707269766174652f7661722f666f6c646572732f39302f35646a736a66713135343138726b7468327278646379663030303030676e2f432f636f6d2e6170706c652e636f72656d656469612e766964656f656e636f6465722f76726332302e62696e00",
+          "file_page_offset": 280584192
+        }
+      ],
+      "verify": {
+        "images": [
+          "VA2"
+        ],
+        "hits_per_image": 1
+      }
+    },
+    {
+      "id": "vda-rc24-code-1",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96900: VCN1 RC stub 0.9.34 code part 1 (255B)",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 448,
+          "patch": "50515256574150415141524153837f54010f856803000083fe060f842300000083fe070f84a901000083fe080f84bd01000081fe040000010f84a8020000e93c030000c744244000000000c70103000000c74104400000008b87a800000083f8297e05b82900000083f8057d05b805000000b92900000029c189c831d2be06000000f7f64189c34c8d0512030000458b14908b47588b575c83f810721983fa1072143d00200000770d81fa0020000077050fafc2eb05b800100e0089c64869f640420f00490faff248c1ee104889f031d2b900100e0048f7f14489d948d3e0b900ca9a3b4839c876034889c889878800000089878c00000089879800000044",
+          "file_page_offset": 280584192
+        }
+      ]
+    },
+    {
+      "id": "vda-rc24-code-2",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x969ff: VCN1 RC stub 0.9.34 code part 2 (255B)",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 703,
+          "patch": "8b8f900000004585c9750d41b91e00000044898f90000000448b97940000004585d2750d41ba01000000448997940000008b8f880000004889c8490fafc231d249f7f189879c0000008987a000000048c1e2204889d031d249f7f18987a4000000488b7c2420be060000008b542430488b4c2438e8e301000001442440488b7c2420c7477401000000c7477801000000be04000000ba08000000488d4f74e8b901000001442440488b7c2420c7477c00000000be05000000ba04000000488d4f7ce896010000014424408b442440e99c010000488b7c2420be070000008b542430488b4c2438e871010000e97f010000488b7c242080bf87000000000f85ce",
+          "file_page_offset": 280584192
+        }
+      ]
+    },
+    {
+      "id": "vda-rc24-code-3",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96afe: VCN1 RC stub 0.9.34 code part 3 (255B)",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 958,
+          "patch": "000000c6878700000001c7477c00000000be05000000ba04000000488d4f7ce839010000894424404883ec40c7042419000000c744240419000000c744240819000000c744240c00000000c744241033000000c744241400000000c744241833000000c744241c00000000c744242033000000c744242400000000c744242800000000c744242c00000000c744243000000000c744243400000000c744243801000000488b7c2460be1d000000ba3c0000004889e1e8a3000000018424800000008b8424800000004883c440e99f0000008b7424288b542430488b4c2438e87a000000e988000000488b7c242080bf87000000010f8545000000c687870000",
+          "file_page_offset": 280584192
+        }
+      ]
+    },
+    {
+      "id": "vda-rc24-code-4",
+      "group": "vda",
+      "target": "shared_cache",
+      "max_hits": 1,
+      "dynamic_param": "vcn1_avc_encode",
+      "source": {
+        "binaries": [
+          "AMDRadeonVADriver2"
+        ],
+        "symbol": "__TEXT cave 0x96bfd: VCN1 RC stub 0.9.34 code part 4 (255B)",
+        "verified_offsets": {
+          "26.7.2": "0x96780"
+        }
+      },
+      "variants": [
+        {
+          "darwin_min": 25,
+          "darwin_max": 25,
+          "pattern": "0000397D3A7C6C7B4001E60097006800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "anchor_offset": 21,
+          "patch_offset": 1213,
+          "patch": "0002c7442440000000008b7424288b542430488b4c2438e84200000001442440488b7c2420be0500000131d231c9e82b000000014424408b442440e9310000008b7424288b542430488b4c2438e80c000000e91a00000031c0e913000000554889e541574156415541545350e9bc9efaff415b415a415941585f5e5a594883c408c3415b415a415941585f5e5a5958554889e541574156415541545350e98b9efaff90000001005a1f01008a4201000a6a01006096010024c801009090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090",
+          "file_page_offset": 280584192
+        }
+      ]
     }
   ]
 }

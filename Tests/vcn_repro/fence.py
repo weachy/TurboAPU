@@ -28,6 +28,7 @@ def main():
             declaration("CommitIcbFn gOrgCommitVcn2Enc"),
             declaration("void* gVcn2EngineObj"),
             declaration("constexpr size_t kHwChannelRingOffset"),
+            "constexpr size_t kHwChannelGetTypeVtableOff = 0x120U;\n",
             declaration("constexpr size_t kVcnEngineChannelsOffset"),
             declaration("constexpr size_t kVcnChannelInstanceOffset"),
             declaration("constexpr size_t kVcnChannelTtlOffset"),
@@ -35,7 +36,8 @@ def main():
             declaration("constexpr size_t kVcnChannelQueueOffset"),
             section("struct SubmitCmdBufInfoHeader", "void patchMmhubMmioBarrier"),
             section("bool isApuVcnChannel(", "void* vmmFromHw("),
-            section("uint32_t submitFenceOnlyReplay(", "// The X5000HWLibs decode ring"),
+            section("uint32_t submitFenceOnlyReplay(", "uint32_t wrapCommitVcn2Dec("),
+            section("uint32_t wrapCommitVcn2Dec(", "// sVideoContextCreateInfo"),
         ]))
         binary = root / "fence"
         subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17", "-Wall", "-Wextra", "-Werror",

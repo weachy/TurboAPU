@@ -9,6 +9,17 @@
 
 using namespace TurboAPU::Subsystems::Media;
 uint32_t gFenceReplays {};
+// VCN1-only diagnostics referenced by the shared commit wrappers (gVcn1Mode stays false here:
+// this test exercises the upstream VCN 2.x fence-only replay path).
+bool gVcn1Mode {};
+uint32_t gDecCommits {}, gDecCommitFlags2 {}, gDecCommitZeroIb {}, gDecLastFlags {}, gDecLastIbSize {}, gDecLastTs {};
+uint32_t gEncCommits {}, gEncCommitFlags2 {}, gEncCommitZeroIb {}, gEncCommitBadFlags {}, gEncLastFlags {},
+         gEncLastIbSize {}, gEncLastTs {}, gEncFirstFlags {}, gEncFirstIbSize {}, gEncFirstTs {};
+char gEncInfoDump[0xA1] {};
+bool gEncInfoDumpDone {}, gEncInfoDumpPending {};
+void vcnTrace(const char*, uint32_t = 0, uint32_t = 0, uint32_t = 0, uint32_t = 0) {}
+void refreshDiagnostics(bool = false) {}
+void vcnHexDump(char* out, size_t outLen, const void*, size_t) { if (outLen) out[0] = 0; }
 #include "fence.inc"
 
 namespace {

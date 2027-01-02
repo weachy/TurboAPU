@@ -8,6 +8,9 @@
 
 #include <Backends/VegaGfx9/AtomVramPsp.hpp>
 #include <Backends/VegaGfx9/DriverMatch.hpp>
+#include <Core/Config.hpp>
+#include <Core/Controller.hpp>
+#include <Subsystems/Media/VcnMediaController.hpp>
 #include <Headers/kern_patcher.hpp>
 #include <Headers/kern_util.hpp>
 #include <IOKit/IOLib.h>
@@ -52,6 +55,121 @@ void setU32Prop(OSDictionary* dict, const char* key, uint32_t val) {
     if (auto* n = OSNumber::withNumber(val, 32)) {
         dict->setObject(key, n);
         n->release();
+    }
+}
+
+void setStringProp(OSDictionary* dict, const char* key, const char* val) {
+    if (dict == nullptr || key == nullptr || val == nullptr) {
+        return;
+    }
+    if (auto* s = OSString::withCString(val)) {
+        dict->setObject(key, s);
+        s->release();
+    }
+}
+
+/**
+ * Mirrors VcnMediaController::publishAcceleratorProperties() into the X5000
+ * accelerator personality. Apple's stock X5000 personality ships the GVA keys
+ * for VCN 2.x, so cloned personalities must be rewritten to the active VCN
+ * generation's capability set (VCN 1.0 decode-only by default; HEVC decode and
+ * AVC/HEVC encode only when explicitly enabled by boot-args).
+ */
+void applyVcnGvaPersonalityProperties(OSDictionary* dict) {
+    namespace Media = TurboAPU::Subsystems::Media;
+    if (dict == nullptr) {
+        return;
+    }
+    const auto& ctrl    = Controller::singleton();
+    const auto& profile = ctrl.profile();
+    const auto& cfg     = Config::current();
+    const bool external = ctrl.pci().hasExternalAmdGpu();
+    if (Media::selectCodecMask(profile, cfg, external) == Media::CodecNone) {
+        return;
+    }
+    const auto caps = Media::selectVcnCodecCapabilities(profile, cfg, external);
+
+    setStringProp(dict, "IODVDBundleName", "AMDRadeonVADriver2");
+    setStringProp(dict, "IOGVACodec", "AMDVCN2");
+
+    dict->removeObject("IOGVAH264EncodeCapabilities");
+    if (caps.h264Encode) {
+        if (auto* h264Enc = OSDictionary::withCapacity(2)) {
+            setU32Prop(h264Enc, "VTQualityRating", 50U);
+            setU32Prop(h264Enc, "VTRating", 350U);
+            dict->setObject("IOGVAH264EncodeCapabilities", h264Enc);
+            h264Enc->release();
+        }
+    }
+
+    dict->removeObject("IOGVAHEVCDecode");
+    dict->removeObject("IOGVAHEVCDecodeCapabilities");
+    if (caps.hevcDecode) {
+        setStringProp(dict, "IOGVAHEVCDecode", "1");
+        uint32_t profiles[3] {};
+        uint32_t profileCount = 0U;
+        profiles[profileCount++] = 1U;
+        if (caps.hevcDecodeMain10) {
+            profiles[profileCount++] = 2U;
+        }
+        if (caps.hevcDecodeMainStillPicture) {
+            profiles[profileCount++] = 3U;
+        }
+        if (auto* hevcDec = OSDictionary::withCapacity(2)) {
+            if (auto* details = OSDictionary::withCapacity(profileCount)) {
+                const char* const profileKeys[3] = {"1", "2", "3"};
+                for (uint32_t i = 0U; i < profileCount; ++i) {
+                    if (auto* det = OSDictionary::withCapacity(1)) {
+                        setU32Prop(det, "VTMaxDecodeLevel", 153U);
+                        details->setObject(profileKeys[profiles[i] - 1U], det);
+                        det->release();
+                    }
+                }
+                hevcDec->setObject("VTPerProfileDetails", details);
+                details->release();
+            }
+            if (auto* arr = OSArray::withCapacity(profileCount)) {
+                for (uint32_t i = 0U; i < profileCount; ++i) {
+                    if (auto* n = OSNumber::withNumber(profiles[i], 32)) {
+                        arr->setObject(n);
+                        n->release();
+                    }
+                }
+                hevcDec->setObject("VTSupportedProfileArray", arr);
+                arr->release();
+            }
+            dict->setObject("IOGVAHEVCDecodeCapabilities", hevcDec);
+            hevcDec->release();
+        }
+    }
+
+    dict->removeObject("IOGVAHEVCEncode");
+    dict->removeObject("IOGVAHEVCEncodeCapabilities");
+    if (caps.hevcEncode) {
+        setStringProp(dict, "IOGVAHEVCEncode", "1");
+        if (auto* hevcEnc = OSDictionary::withCapacity(4)) {
+            if (auto* details = OSDictionary::withCapacity(1)) {
+                if (auto* det = OSDictionary::withCapacity(1)) {
+                    setU32Prop(det, "VTMaxEncodeLevel", 153U);
+                    details->setObject("1", det);
+                    det->release();
+                }
+                hevcEnc->setObject("VTPerProfileDetails", details);
+                details->release();
+            }
+            setU32Prop(hevcEnc, "VTQualityRating", 50U);
+            setU32Prop(hevcEnc, "VTRating", 350U);
+            if (auto* arr = OSArray::withCapacity(1)) {
+                if (auto* n = OSNumber::withNumber(1U, 32)) {
+                    arr->setObject(n);
+                    n->release();
+                }
+                hevcEnc->setObject("VTSupportedProfileArray", arr);
+                arr->release();
+            }
+            dict->setObject("IOGVAHEVCEncodeCapabilities", hevcEnc);
+            hevcEnc->release();
+        }
     }
 }
 
@@ -237,6 +355,7 @@ void tuneClonedPersonality(const char* bundleId, OSDictionary* dict, const char*
             cfg->release();
         }
     } else if (strcmp(bundleId, "com.apple.kext.AMDRadeonX5000") == 0) {
+        applyVcnGvaPersonalityProperties(dict);
         setBoolProp(dict, "GPUTaskSingleChannel", true);
         setBoolProp(dict, "GPUDCCDisplayable", true);
         setU32Prop(dict, "GPUDebugNullClientMask", 0U);

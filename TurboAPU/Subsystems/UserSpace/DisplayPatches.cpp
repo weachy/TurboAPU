@@ -8,6 +8,7 @@
 
 #include <Subsystems/UserSpace/DisplayPatches.hpp>
 #include <Subsystems/UserSpace/UserPatchesGfx9.generated.hpp>
+#include <string.h>
 #ifdef KERNEL
 #include <Headers/kern_mach.hpp>
 #include <Headers/kern_patcher.hpp>
@@ -56,24 +57,23 @@ const PatchVariantSpec* selectVariant(const PatchRuleSpec& spec, uint32_t darwin
 } // namespace
 
 void DisplayPatches::reset(const UserPatchFlags& flags, uint32_t darwinMajor, const MetalTopologyParams& metalParams,
-                           const GlBlendCapabilityParams& glParams) {
-    resetForArchitecture(ApuArchitecture::VegaGfx9, flags, darwinMajor, metalParams, glParams);
+                           const GlBlendCapabilityParams& glParams, const Vcn1PatchParams& vcn1Params) {
+    resetForArchitecture(ApuArchitecture::VegaGfx9, flags, darwinMajor, metalParams, glParams, vcn1Params);
 }
 
 void DisplayPatches::resetForArchitecture(ApuArchitecture arch, const UserPatchFlags& flags, uint32_t darwinMajor,
                                           const MetalTopologyParams& metalParams,
-                                          const GlBlendCapabilityParams& glParams) {
+                                          const GlBlendCapabilityParams& glParams, const Vcn1PatchParams& vcn1Params) {
     if (arch == ApuArchitecture::VegaGfx9) {
         resetFromSpecs(kGfx9PatchRules, sizeof(kGfx9PatchRules) / sizeof(kGfx9PatchRules[0]), flags, darwinMajor,
-                       metalParams, glParams);
+                       metalParams, glParams, vcn1Params);
         return;
     }
-    resetFromSpecs(nullptr, 0, flags, darwinMajor, metalParams, glParams);
-}
+    resetFromSpecs(nullptr, 0, flags, darwinMajor, metalParams, glParams, vcn1Params);}
 
 void DisplayPatches::resetFromSpecs(const PatchRuleSpec* specs, size_t specCount, const UserPatchFlags& flags,
                                     uint32_t darwinMajor, const MetalTopologyParams& metalParams,
-                                    const GlBlendCapabilityParams& glParams) {
+                                    const GlBlendCapabilityParams& glParams, const Vcn1PatchParams& vcn1Params) {
     for (size_t i = 0; i < kMaxRules; ++i) {
         rules[i] = {};
     }
@@ -85,6 +85,7 @@ void DisplayPatches::resetFromSpecs(const PatchRuleSpec* specs, size_t specCount
         auto& dst                 = rules[i];
         dst.label                 = spec.id;
         dst.target                = spec.target;
+        dst.param                 = spec.param;
         dst.maxHits               = spec.maxHits;
         dst.coreMinHits           = spec.coreMinHits;
 
@@ -98,8 +99,9 @@ void DisplayPatches::resetFromSpecs(const PatchRuleSpec* specs, size_t specCount
         dst.patternLen   = v->patternLen;
         dst.anchorOffset = v->anchorOffset;
         dst.patchOffset  = v->patchOffset;
-        dst.patchBytes   = v->patch;
-        dst.patchLen     = v->patchLen;
+        dst.patchBytes     = v->patch;
+        dst.patchLen       = v->patchLen;
+        dst.filePageOffset = v->filePageOffset;
 
         bool paramGate = true;
         if (spec.param == PatchParamKind::ShaderEngines) {
@@ -109,6 +111,14 @@ void DisplayPatches::resetFromSpecs(const PatchRuleSpec* specs, size_t specCount
             dst.useParamByte = true;
             dst.paramByte    = metalParams.addrLibCs2;
             paramGate        = (metalParams.addrLibCs2 != 0x03U);
+        } else if (spec.param == PatchParamKind::Vcn1DecodeGate) {
+            paramGate = vcn1Params.decodeEnabled;
+        } else if (spec.param == PatchParamKind::Vcn1EncodeGate) {
+            paramGate = vcn1Params.encodeEnabled;
+        } else if (spec.param == PatchParamKind::Vcn1HevcEncodeGate) {
+            paramGate = vcn1Params.hevcEncodeEnabled;
+        } else if (spec.param == PatchParamKind::Vcn1AvcEncodeGate) {
+            paramGate = vcn1Params.avcEncodeEnabled;
         }
 
         dst.enabled = isGroupEnabled(spec.group, flags, metalParams, glParams) && paramGate;
@@ -133,9 +143,13 @@ uint32_t DisplayPatches::scanAndPatchSpan(PatchTargetKind target, uint8_t* data,
         if (rule.target != target || rule.completed() || rule.pattern == nullptr) {
             continue;
         }
+        if (rule.filePageOffset != 0 && rule.filePageOffset != baseFileOffset) {
+            continue;
+        }
+        const uint8_t* patchSrc = rule.useParamByte ? &rule.paramByte : rule.patchBytes;
         size_t searchPos = 0;
-        while (!rule.completed() && searchPos + rule.patternLen <= size) {
-            const uint8_t* hit =
+        uint32_t appliedHere = 0;
+        while (!rule.completed() && searchPos + rule.patternLen <= size) {            const uint8_t* hit =
                 PatternMatch::findAnchored(data + searchPos, size - searchPos, rule.pattern, rule.mask,
                                            rule.patternLen, rule.anchorOffset);
             if (hit == nullptr) {
@@ -147,15 +161,14 @@ uint32_t DisplayPatches::scanAndPatchSpan(PatchTargetKind target, uint8_t* data,
                 break;
             }
 
-            uint8_t original[112] {};
-            const bool canCapture = rule.patchLen <= sizeof(original);
+            uint8_t original[CachedSite::kMaxPatchLen] {};
+            const bool canCapture = static_cast<size_t>(rule.patchLen) <= sizeof(original);
             if (canCapture) {
                 for (uint8_t i = 0; i < rule.patchLen; ++i) {
                     original[i] = data[writeOff + i];
                 }
             }
 
-            const uint8_t* patchSrc = rule.useParamByte ? &rule.paramByte : rule.patchBytes;
 #ifdef KERNEL
             MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock);
 #endif
@@ -185,8 +198,40 @@ uint32_t DisplayPatches::scanAndPatchSpan(PatchTargetKind target, uint8_t* data,
                 }
             }
             ++rule.hits;
-            ++appliedCount;
-            searchPos = matchOff + rule.patternLen;
+            ++appliedHere;
+            ++appliedCount;            searchPos = matchOff + rule.patternLen;
+        }
+
+        // Idempotent re-apply: if a previous boot already patched this page and the
+        // modified bytes were persisted back to the shared cache, the original
+        // pattern is gone. Accept the post-patch form as a completed hit so gated
+        // features (VCN1 encoder rules above all) stay enabled on that system.
+        if (appliedHere == 0U && !rule.completed() && patchSrc != nullptr && rule.patchLen > 0U &&
+            rule.patternLen <= 512U && rule.patchOffset + rule.patchLen <= rule.patternLen) {
+            uint8_t patchedPattern[512];
+            uint8_t patchedMask[512];
+            memcpy(patchedPattern, rule.pattern, rule.patternLen);
+            memcpy(patchedPattern + rule.patchOffset, patchSrc, rule.patchLen);
+            for (size_t i = 0; i < rule.patternLen; ++i) {
+                patchedMask[i] = rule.mask != nullptr ? rule.mask[i] : 0xFFU;
+            }
+            for (size_t i = 0; i < rule.patchLen; ++i) {
+                patchedMask[rule.patchOffset + i] = 0xFFU;
+            }
+            if (memcmp(patchedPattern, rule.pattern, rule.patternLen) != 0) {
+                size_t pos = 0;
+                while (!rule.completed() && pos + rule.patternLen <= size) {
+                    const uint8_t* hit =
+                        PatternMatch::findAnchored(data + pos, size - pos, patchedPattern, patchedMask,
+                                                   rule.patternLen, rule.anchorOffset);
+                    if (hit == nullptr) {
+                        break;
+                    }
+                    ++rule.hits;
+                    ++appliedCount;
+                    pos = static_cast<size_t>(hit - data) + rule.patternLen;
+                }
+            }
         }
     }
     return appliedCount;
@@ -217,6 +262,22 @@ bool DisplayPatches::targetCompleted(PatchTargetKind target) const {
         }
     }
     return true;
+}
+
+uint32_t DisplayPatches::debugRuleState(const char* label) const {
+    if (label == nullptr) return 0;
+    for (size_t i = 0; i < ruleCount; ++i) {
+        if (rules[i].label != nullptr && strcmp(rules[i].label, label) == 0) {
+            return static_cast<uint32_t>(rules[i].hits) | (rules[i].enabled ? 0x100U : 0U);
+        }
+    }
+    return 0xFFFFU;
+}
+
+uint32_t DisplayPatches::debugCompletedRuleCount() const {
+    uint32_t n = 0;
+    for (size_t i = 0; i < ruleCount; ++i) if (rules[i].hits > 0) ++n;
+    return n;
 }
 
 uint32_t DisplayPatches::totalHits() const {
@@ -250,6 +311,41 @@ bool DisplayPatches::hasEnabledTarget(PatchTargetKind target) const {
         }
     }
     return false;
+}
+
+void DisplayPatches::vcn1EncoderRuleStats(bool hevc, uint32_t& applied, uint32_t& total) const {
+    applied = 0;
+    total   = 0;
+    for (size_t i = 0; i < ruleCount; ++i) {
+        const auto& rule = rules[i];
+        if (!rule.enabled) {
+            continue;
+        }
+        // Vcn1AvcEncodeGate (H.264 rate-control stub on addPacket + cave pages) is intentionally
+        // excluded: it is optional hardening that lives on lazily validated pages, so it must not
+        // decide whether a VCN1 encode context is accepted. The optional HEVC slice-delta
+        // capability rules (widened VA1/VA2 pages) are likewise excluded from the required set.
+        const bool optionalSliceDelta =
+            rule.param == PatchParamKind::Vcn1HevcEncodeGate && rule.label != nullptr &&
+            strstr(rule.label, "hevc-slice-delta") != nullptr;
+        const bool required = !optionalSliceDelta &&
+                              (rule.param == PatchParamKind::Vcn1EncodeGate ||
+                               (hevc && rule.param == PatchParamKind::Vcn1HevcEncodeGate));
+        if (!required) {
+            continue;
+        }
+        ++total;
+        if (__atomic_load_n(const_cast<uint8_t*>(&rule.hits), __ATOMIC_ACQUIRE) > 0) {
+            ++applied;
+        }
+    }
+}
+
+bool DisplayPatches::vcn1EncoderPatchesReady(bool hevc) const {
+    uint32_t applied = 0;
+    uint32_t total   = 0;
+    vcn1EncoderRuleStats(hevc, applied, total);
+    return total > 0 && applied == total;
 }
 
 } // namespace TurboAPU::Subsystems::UserSpace

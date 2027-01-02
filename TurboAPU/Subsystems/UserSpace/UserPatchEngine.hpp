@@ -41,9 +41,17 @@ enum class PatchGroupKind : uint8_t {
 };
 
 enum class PatchParamKind : uint8_t {
-    None          = 0,
-    ShaderEngines = 1,
-    AddrLibCs2    = 2,
+    None            = 0,
+    ShaderEngines   = 1,
+    AddrLibCs2      = 2,
+    Vcn1DecodeGate  = 3,
+    Vcn1EncodeGate  = 4,
+    Vcn1HevcEncodeGate = 5,
+    /// VCN 1.0 H.264/AVC encoder hard-rate-control stub (-tavcn1 + -tavcn1avcenc).
+    /// Deliberately NOT counted as a required rule by vcn1EncoderRuleStats(): the stub lives on
+    /// lazily validated VADriver2 pages (addPacket page 0x10B40000 and cave page 0x10B96000) and
+    /// must never gate AVC encode context acceptance.
+    Vcn1AvcEncodeGate = 6,
 };
 
 struct PatchVariantSpec {
@@ -56,6 +64,9 @@ struct PatchVariantSpec {
     uint16_t patchOffset {0};
     const uint8_t* patch {nullptr};
     uint8_t patchLen {0};
+    /// Optional page qualification: when non-zero, the rule only runs on this
+    /// absolute file page offset (e.g. a specific AMDRadeonVADriver2 code page).
+    uint32_t filePageOffset {0};
 };
 
 struct PatchRuleSpec {
@@ -186,8 +197,12 @@ struct CachedSite {
     /// Bytes as they were before our first rewrite of this site. Only GLDriver
     /// sites need this for on-disk verification, but capturing it uniformly keeps
     /// the hot page-in path free of target-kind branching.
-    uint8_t original[112] {};
-    uint8_t replacement[112] {};
+    // VCN1 AVC rate-control cave patches reach 255 bytes (vda-rc24-code-1..4;
+    // vda-rc-probe-logger is 142 bytes). Keep every patch recordable so an
+    // evicted UBC shared-cache page is re-applied completely by reapplyCachedSite().
+    static constexpr uint32_t kMaxPatchLen = 256;
+    uint8_t original[kMaxPatchLen] {};
+    uint8_t replacement[kMaxPatchLen] {};
     bool valid {false};
 };
 
@@ -206,7 +221,7 @@ struct CachedSite {
 class PagePatchCache {
 public:
     static constexpr uint32_t kCapacity = 512;
-    static constexpr uint32_t kMaxSites = 128;
+    static constexpr uint32_t kMaxSites = 256;
 
 #ifdef KERNEL
     /// Allocates the spin lock. Safe to call repeatedly; call before first use.
@@ -241,7 +256,7 @@ public:
     bool recordCachedSite(uint64_t pageTag, uint16_t pageOffset, const uint8_t* bytes, uint8_t len,
                           const uint8_t* original = nullptr, uint64_t vnodeKey = 0,
                           uint64_t filePageOffset = 0) {
-        if (pageTag == 0 || bytes == nullptr || len == 0 || len > sizeof(CachedSite::replacement)) {
+        if (pageTag == 0 || bytes == nullptr || len == 0 || static_cast<size_t>(len) > sizeof(CachedSite::replacement)) {
             return false;
         }
         // Capacity must be re-checked under the lock: two threads first-scanning
@@ -290,7 +305,7 @@ public:
         for (uint32_t i = 0; i < siteCount; ++i) {
             const auto& site = sites[i];
             if (!site.valid || site.vnodeKey != vnodeKey || site.length == 0 ||
-                site.length > sizeof(CachedSite::original)) {
+                static_cast<size_t>(site.length) > sizeof(CachedSite::original)) {
                 continue;
             }
             const uint64_t absolute = site.filePageOffset + site.pageOffset;
@@ -347,7 +362,7 @@ public:
         if (pageTag == 0 || pageData == nullptr) {
             return false;
         }
-        CachedSite matched[8] {};
+        uint16_t matchedIdx[32] {};
         size_t matchCount = 0;
         {
             Guard guard {lockHandle()};
@@ -374,8 +389,8 @@ public:
                         }
                     }
                     if (matchesOriginal) {
-                        if (matchCount < (sizeof(matched) / sizeof(matched[0]))) {
-                            matched[matchCount++] = site;
+                        if (matchCount < (sizeof(matchedIdx) / sizeof(matchedIdx[0]))) {
+                            matchedIdx[matchCount++] = static_cast<uint16_t>(oneBased - 1);
                         }
                         ++reapplyCount;
                     }
@@ -390,7 +405,7 @@ public:
         MachInfo::setKernelWriting(true, KernelPatcher::kernelWriteLock);
 #endif
         for (size_t m = 0; m < matchCount; ++m) {
-            const auto& site = matched[m];
+            const auto& site = sites[matchedIdx[m]];
             for (uint8_t i = 0; i < site.length; ++i) {
                 pageData[site.pageOffset + i] = site.replacement[i];
             }
@@ -638,6 +653,15 @@ public:
     static void publishDiagnostics(IORegistryEntry* target);
     static const SubsystemStatus& status();
     static SharedCacheIdentity& sharedCacheIdentity();
+    /// VCN 1.0 encoder page patch readiness (queried by the VCN context gate).
+    static bool vcn1EncoderRulesReady(bool hevc);
+    static bool vcn1EncoderPageScanned();
+    static uint64_t vcn1EncoderHostVnode();
+    static void vcn1EncoderRuleStats(bool hevc, uint32_t& applied, uint32_t& total);
+    static uint32_t debugRuleState(const char* label);
+    static uint32_t debugCompletedRuleCount();
+    static uint32_t debugTotalHits();
+    static bool vcn1AvcEncodeGateEnabled();
 };
 #endif
 

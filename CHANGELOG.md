@@ -9,6 +9,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Recomputed RLC v2.1 save/restore slice offsets (`cntl` / `gpm` / `srm`) in `parseRlcV21Slices()` when a firmware header's offsets overlap the primary RLC ucode payload, fixing `raven2_rlc.bin` (`13852/14460/15772` shifted `-0x3200` bytes into the ucode region → `26652/27260/28572` following `reg_list`), which caused PSP `0xffff300f` (`TEE_ERROR_SIGNATURE_INVALID`) boot panics on Raven2 (e.g. Athlon Silver 3050U) APUs.
 - Suppressed false-positive `AmdRadeonController::notify(7)` (`DAL::surpriseRemoval()`) on the matched integrated APU so transient pre-`TTL::powerUp()` `0xFFFFFFFF` MMIO reads after an intermediate `DarkWake` no longer latch `isHwAttached` (`0x5F18` bit `0x08`) offline (`DisplayX6000`). Other events (`doWake`, `doSleep`, `setDisplayMode`) and non-APU controllers (eGPUs / AMD dGPUs) remain unaffected.
 
+### Added
+- VCN 1.0 decode and encode support on Raven / Picasso / Raven2 APUs, ported from the local TurboAPU 1.0.3 VCN1 work:
+  - VCN 2.x → VCN 1.0 UVD register-index remap and codec capability masking (`-tavcn1`, optional `-tavcn1hevc`, `-tavcn1hevc10`).
+  - VCN 1.0 hardware encoding for H.264/AVC (`-tavcn1avcenc`) and HEVC Main 8-bit (`-tavcn1hevcenc`), with gated encode-context admission, VCN1 packet layouts, HEVC PPS `cu_qp_delta` fixes and per-vnode encoder-page validation.
+  - VCN 1.0 H.264 rate control: QP-map / RC cave / probe rule set (from VagaVDA 0.9.34) and AppleGVA flow-13 routing, only active on VCN 1.0 with `-tavcn1 -tavcn1avcenc`.
+  - VCN 1.0 self-healing: bounded `*_1_0_wait_for_idle` queue-stop timeout (250 ms), cooldown/circuit breaker, stuck-stamp retirement, and commit pass-through.
+- `Vcn1PatchParams` and `PatchParamKind::{Vcn1DecodeGate, Vcn1EncodeGate, Vcn1HevcEncodeGate, Vcn1AvcEncodeGate}` gates in the user-space patch engine; new `-tavcn1*` boot arguments and IORegistry diagnostics (`turboapu-vcn1-*`).
+
+### Changed
+- VCN 1.0 user-space rules live on lazily faulted `AMDRadeonVADriver2` pages; page scanning continues after core-rule discovery so late-validated pages are still patched and counted, and persisted post-patch pages are accepted idempotently on the next boot.
+- `UserPatchEngine` raises the matched-site batch to 32 sites and the rule table to 256 entries to cover the VCN 1.0 rule set.
+- VCN 1.0 paths are strictly opt-in and isolated from VCN 2.x: every VCN1 rule carries a `dynamic_param` gate, all kernel self-healing and VCN1-only hooks run only when `gVcn1Mode` is true (`profile.vcn == Vcn10` with `-tavcn1*`), and `wrapCommitVcn2Dec` / `wrapCommitVcn2Enc` retain upstream 0.7.5 native fence-only replay when `gVcn1Mode` is false.
+
+### Fixed (VCN 1.0)
+- Fixed VCN 1.0 hardware H.264/HEVC encode context rejection and HEVC PPS/AVC packet layout issues on VCN 1.0 APUs.
+- Fixed VCN 1.0 decode capability reporting and GVA flow-13 routing on macOS 26.
+- Kept VCN 2.x behaviour unchanged: VCN1-only capability/GVA/slice-delta rules are byte-for-byte inert under the default VCN 2.x configuration, and the VCN2 fence-replay / reset tests pass unchanged.
+
+### Tests
+- Extended `Tests/test_display_patches.cpp` with VCN 1.0 decode/encode gate matrices, capability/GVA/slice-delta rule coverage and VCN 2.x isolation checks.
+- Updated `Tests/test_subsystems.cpp` and `Tests/vcn_repro/fence.py` for the merged VCN1/VCN2 paths.
+
 ## [0.7.5] - 2026-12-31
 ### Added
 - Exposed live VCN2 engine and group resets, fence replays and cleared faults through read-only `debug.turboapu_vcn` counters.

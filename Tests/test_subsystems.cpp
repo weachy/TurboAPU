@@ -174,10 +174,101 @@ int main() {
         assert(selectCodecMask(renoir, cfg, false) == CodecAvc);
 
         auto raven = lookupApuProfile(0x15DD, 0x81);
+        assert(raven.vcn == VcnVersion::Vcn10);
+        // VCN 1.0 is opt-in: no codecs and no capabilities unless -tavcn1 is set.
         assert(selectCodecMask(raven, Config {}, false) == CodecNone);
+        assert(!isVcn1DecodeRequested(raven, Config {}, false));
+        const auto noneCaps = selectVcnCodecCapabilities(raven, Config {}, false);
+        assert(!noneCaps.h264Decode && !noneCaps.h264Encode && !noneCaps.hevcDecode && !noneCaps.hevcEncode);
+
         Config forceCfg {};
         forceCfg.forceVda = true;
-        assert(selectCodecMask(raven, forceCfg, false) == (CodecAvc | CodecHevc));
+        assert(selectCodecMask(raven, forceCfg, false) == CodecNone);
+
+        // -tavcn1: AVC decode only, decode-only capability set (no encode, no HEVC).
+        Config vcn1Cfg {};
+        vcn1Cfg.vcn1Decode = true;
+        assert(isVcn1DecodeRequested(raven, vcn1Cfg, false));
+        assert(selectCodecMask(raven, vcn1Cfg, false) == CodecAvc);
+        assert(!isVcn1HevcDecodeEnabled(raven, vcn1Cfg, false));
+        assert(!isVcn1Hevc10DecodeEnabled(raven, vcn1Cfg, false));
+        const auto avcCaps = selectVcnCodecCapabilities(raven, vcn1Cfg, false);
+        assert(avcCaps.h264Decode && !avcCaps.h264Encode);
+        assert(!avcCaps.hevcDecode && !avcCaps.hevcDecodeMain10 && !avcCaps.hevcDecodeMainStillPicture && !avcCaps.hevcEncode);
+
+        // External AMD dGPU owns decode unless -taforcevda overrides arbitration.
+        assert(!isVcn1DecodeRequested(raven, vcn1Cfg, true));
+        assert(selectCodecMask(raven, vcn1Cfg, true) == CodecNone);
+        vcn1Cfg.forceVda = true;
+        assert(isVcn1DecodeRequested(raven, vcn1Cfg, true));
+
+        // -tanovda always wins.
+        Config noVdaCfg {};
+        noVdaCfg.vcn1Decode = true;
+        noVdaCfg.vcn1Hevc = true;
+        noVdaCfg.disableVda = true;
+        assert(selectCodecMask(raven, noVdaCfg, false) == CodecNone);
+
+        // -tavcn1 + -tavcn1hevc: HEVC Main decode, no Main 10, no Main Still Picture.
+        Config vcn1HevcCfg {};
+        vcn1HevcCfg.vcn1Decode = true;
+        vcn1HevcCfg.vcn1Hevc = true;
+        assert(isVcn1HevcDecodeEnabled(raven, vcn1HevcCfg, false));
+        assert(!isVcn1Hevc10DecodeEnabled(raven, vcn1HevcCfg, false));
+        assert(selectCodecMask(raven, vcn1HevcCfg, false) == (CodecAvc | CodecHevc));
+        const auto hevcCaps = selectVcnCodecCapabilities(raven, vcn1HevcCfg, false);
+        assert(hevcCaps.h264Decode && !hevcCaps.h264Encode);
+        assert(hevcCaps.hevcDecode && !hevcCaps.hevcDecodeMain10 && !hevcCaps.hevcDecodeMainStillPicture && !hevcCaps.hevcEncode);
+
+        // -tavcn1hevc10 implies HEVC Main + Main 10 decode.
+        Config vcn1Hevc10Cfg {};
+        vcn1Hevc10Cfg.vcn1Decode = true;
+        vcn1Hevc10Cfg.vcn1Hevc10 = true;
+        assert(isVcn1HevcDecodeEnabled(raven, vcn1Hevc10Cfg, false));
+        assert(isVcn1Hevc10DecodeEnabled(raven, vcn1Hevc10Cfg, false));
+        assert(selectCodecMask(raven, vcn1Hevc10Cfg, false) == (CodecAvc | CodecHevc));
+        const auto hevc10Caps = selectVcnCodecCapabilities(raven, vcn1Hevc10Cfg, false);
+        assert(hevc10Caps.hevcDecode && hevc10Caps.hevcDecodeMain10 && !hevc10Caps.hevcDecodeMainStillPicture);
+        assert(!hevc10Caps.h264Encode && !hevc10Caps.hevcEncode);
+
+        // -tanohevc suppresses VCN1 HEVC even when -tavcn1hevc was passed.
+        Config vcn1NoHevc {};
+        vcn1NoHevc.vcn1Decode = true;
+        vcn1NoHevc.vcn1Hevc = true;
+        vcn1NoHevc.disableHevc = true;
+        assert(selectCodecMask(raven, vcn1NoHevc, false) == CodecAvc);
+        assert(!isVcn1HevcDecodeEnabled(raven, vcn1NoHevc, false));
+
+        // VCN1 encode opt-ins: AVC / HEVC Main 8-bit only, gated by -tavcn1.
+        Config vcn1EncCfg {};
+        vcn1EncCfg.vcn1Decode = true;
+        vcn1EncCfg.vcn1AvcEncode = true;
+        assert(!isVcn1EncodeEnabled(raven, Config {}, false));
+        assert(!isVcn1AvcEncodeEnabled(raven, Config {}, false));
+        assert(isVcn1EncodeEnabled(raven, vcn1EncCfg, false));
+        assert(isVcn1AvcEncodeEnabled(raven, vcn1EncCfg, false));
+        assert(!isVcn1HevcEncodeEnabled(raven, vcn1EncCfg, false));
+        auto encCaps = selectVcnCodecCapabilities(raven, vcn1EncCfg, false);
+        assert(encCaps.h264Decode && encCaps.h264Encode);
+        assert(!encCaps.hevcDecode && !encCaps.hevcEncode);
+
+        Config vcn1HevcEncCfg {};
+        vcn1HevcEncCfg.vcn1Decode = true;
+        vcn1HevcEncCfg.vcn1HevcEncode = true;
+        assert(isVcn1HevcEncodeEnabled(raven, vcn1HevcEncCfg, false));
+        encCaps = selectVcnCodecCapabilities(raven, vcn1HevcEncCfg, false);
+        assert(encCaps.h264Decode && !encCaps.h264Encode && !encCaps.hevcDecode && encCaps.hevcEncode);
+
+        Config vcn1HevcEncDisabled {};
+        vcn1HevcEncDisabled.vcn1Decode = true;
+        vcn1HevcEncDisabled.vcn1HevcEncode = true;
+        vcn1HevcEncDisabled.disableHevc = true;
+        assert(!isVcn1HevcEncodeEnabled(raven, vcn1HevcEncDisabled, false));
+
+        // VCN 2.x keeps full decode + encode capabilities.
+        const auto renoirCaps = selectVcnCodecCapabilities(renoir, Config {}, false);
+        assert(renoirCaps.h264Decode && renoirCaps.h264Encode);
+        assert(renoirCaps.hevcDecode && renoirCaps.hevcDecodeMain10 && renoirCaps.hevcDecodeMainStillPicture && renoirCaps.hevcEncode);
 
         VcnQuotaTracker tracker;
         for (int i = 0; i < 4; ++i) {

@@ -28,9 +28,63 @@ enum CodecMask : uint8_t {
 };
 
 /**
+ * True when a VCN 1.0 APU (Raven / Picasso / Raven2) should run hardware decode.
+ *
+ * macOS has no native VCN 1.0 driver. On the VCN1 path, decode is
+ * driven by the X6000 VCN 2.x engine software stack while the VADriver/2
+ * register writes are remapped to SOC15 VCN1 offsets (see the "vcn1-*" rules in
+ * Specs/user_patches_gfx9.json). Because that translation is experimental it
+ * stays opt-in behind -tavcn1 and is not used when an external AMD dGPU owns
+ * video decode unless -taforcevda overrides the dGPU arbitration.
+ */
+inline constexpr bool isVcn1DecodeRequested(const HardwareProfile& profile, const Config& cfg,
+                                            bool hasExternalAmdGpu) {
+    if (cfg.disableVda || profile.vcn != VcnVersion::Vcn10) {
+        return false;
+    }
+    if (hasExternalAmdGpu && !cfg.forceVda) {
+        return false;
+    }
+    return cfg.vcn1Decode;
+}
+
+/// True when VCN 1.0 HEVC (Main) decode is explicitly requested (-tavcn1hevc / -tavcn1hevc10).
+inline constexpr bool isVcn1HevcDecodeEnabled(const HardwareProfile& profile, const Config& cfg,
+                                              bool hasExternalAmdGpu) {
+    return isVcn1DecodeRequested(profile, cfg, hasExternalAmdGpu) && !cfg.disableHevc &&
+           (cfg.vcn1Hevc || cfg.vcn1Hevc10);
+}
+
+/// True when VCN 1.0 HEVC Main 10 decode is explicitly requested (-tavcn1hevc10).
+inline constexpr bool isVcn1Hevc10DecodeEnabled(const HardwareProfile& profile, const Config& cfg,
+                                                bool hasExternalAmdGpu) {
+    return isVcn1HevcDecodeEnabled(profile, cfg, hasExternalAmdGpu) && cfg.vcn1Hevc10;
+}
+
+/// True when VCN 1.0 H.264/AVC encode is explicitly requested (-tavcn1avcenc).
+inline constexpr bool isVcn1AvcEncodeEnabled(const HardwareProfile& profile, const Config& cfg,
+                                             bool hasExternalAmdGpu) {
+    return isVcn1DecodeRequested(profile, cfg, hasExternalAmdGpu) && cfg.vcn1AvcEncode;
+}
+
+/// True when VCN 1.0 HEVC Main (8-bit) encode is explicitly requested (-tavcn1hevcenc).
+inline constexpr bool isVcn1HevcEncodeEnabled(const HardwareProfile& profile, const Config& cfg,
+                                              bool hasExternalAmdGpu) {
+    return isVcn1DecodeRequested(profile, cfg, hasExternalAmdGpu) && !cfg.disableHevc && cfg.vcn1HevcEncode;
+}
+
+/// True when either VCN 1.0 hardware encoder path is requested.
+inline constexpr bool isVcn1EncodeEnabled(const HardwareProfile& profile, const Config& cfg,
+                                          bool hasExternalAmdGpu) {
+    return isVcn1AvcEncodeEnabled(profile, cfg, hasExternalAmdGpu) ||
+           isVcn1HevcEncodeEnabled(profile, cfg, hasExternalAmdGpu);
+}
+
+/**
  * Computes enabled hardware video codec bitmask from APU VCN generation and boot-args.
- * Note: VCN 1.0 (Raven/Picasso/Raven2) is disabled by default due to hardware decode
- * instability unless overridden with -taforcevda.
+ * VCN 1.0 (Raven/Picasso/Raven2) is opt-in via -tavcn1: AVC only by default, with HEVC
+ * added only when -tavcn1hevc or -tavcn1hevc10 is also present. VCN 2.2 keeps its
+ * default AVC + HEVC mask (unless -tanohevc or -tanovda).
  */
 inline constexpr uint8_t selectCodecMask(const HardwareProfile& profile, const Config& cfg, bool hasExternalAmdGpu) {
     if (cfg.disableVda) {
@@ -39,11 +93,18 @@ inline constexpr uint8_t selectCodecMask(const HardwareProfile& profile, const C
     if (hasExternalAmdGpu && !cfg.forceVda) {
         return CodecNone;
     }
-    if (profile.vcn == VcnVersion::Vcn10 && !cfg.forceVda) {
-        return CodecNone;
-    }
     if (profile.vcn == VcnVersion::None) {
         return CodecNone;
+    }
+    if (profile.vcn == VcnVersion::Vcn10) {
+        if (!isVcn1DecodeRequested(profile, cfg, hasExternalAmdGpu)) {
+            return CodecNone;
+        }
+        uint8_t mask = CodecAvc;
+        if (isVcn1HevcDecodeEnabled(profile, cfg, hasExternalAmdGpu)) {
+            mask |= CodecHevc;
+        }
+        return mask;
     }
     uint8_t mask = CodecAvc;
     if (!cfg.disableHevc) {
@@ -148,6 +209,47 @@ inline constexpr bool canClearVcnRing(uint64_t base, uint32_t slots, uint32_t st
            slots != 0U && slots <= 0x1000U &&
            stride >= 0x20U && stride <= 0x1000U &&
            bytes <= 0x100000ULL && bytes == allocated && base <= UINT64_MAX - bytes;
+}
+
+/**
+ * Codec capabilities advertised to AppleGVA / VideoToolbox on the accelerator.
+ * VCN 1.0 uses the VCN2-to-VCN1 register remap path: HEVC decode (Main / Main 10)
+ * only when explicitly requested, no HEVC Main Still Picture, and hardware encode
+ * (AVC / HEVC Main 8-bit) only when the corresponding -tavcn1*enc boot-arg is set
+ * and the encoder page patch rules are available.
+ */
+struct VcnCodecCapabilities {
+    bool h264Decode {false};
+    bool h264Encode {false};
+    bool hevcDecode {false};
+    bool hevcDecodeMain10 {false};
+    bool hevcDecodeMainStillPicture {false};
+    bool hevcEncode {false};
+};
+
+inline constexpr VcnCodecCapabilities selectVcnCodecCapabilities(const HardwareProfile& profile, const Config& cfg,
+                                                                 bool hasExternalAmdGpu) {
+    const uint8_t codecs = selectCodecMask(profile, cfg, hasExternalAmdGpu);
+    if (codecs == CodecNone) {
+        return {};
+    }
+    VcnCodecCapabilities caps {};
+    caps.h264Decode = (codecs & CodecAvc) != 0;
+    if (profile.vcn == VcnVersion::Vcn10) {
+        caps.hevcDecode                 = (codecs & CodecHevc) != 0;
+        caps.hevcDecodeMain10           = isVcn1Hevc10DecodeEnabled(profile, cfg, hasExternalAmdGpu);
+        caps.hevcDecodeMainStillPicture = false;
+        caps.h264Encode                 = isVcn1AvcEncodeEnabled(profile, cfg, hasExternalAmdGpu);
+        caps.hevcEncode                 = isVcn1HevcEncodeEnabled(profile, cfg, hasExternalAmdGpu);
+        return caps;
+    }
+    const bool hevc = (codecs & CodecHevc) != 0;
+    caps.h264Encode                 = true;
+    caps.hevcDecode                 = hevc;
+    caps.hevcDecodeMain10           = hevc;
+    caps.hevcDecodeMainStillPicture = hevc;
+    caps.hevcEncode                 = hevc;
+    return caps;
 }
 
 class VcnQuotaTracker {

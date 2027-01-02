@@ -83,6 +83,11 @@ struct Config {
     bool forceOledAux {false};  // -taoled
     bool edpPowerDelay {false}; // -taedpdelay: opt-in 250 ms settling delay on embedded eDP power-on
     bool forceVda {false};      // -taforcevda
+    bool vcn1Decode {false};    // -tavcn1: opt-in VCN 1.0 (Raven/Picasso/Raven2) decode via VCN2-to-VCN1 register remap
+    bool vcn1Hevc {false};      // -tavcn1hevc: also expose HEVC Main (8-bit) decode on VCN 1.0
+    bool vcn1Hevc10 {false};    // -tavcn1hevc10: also expose HEVC Main 10 (10-bit) decode on VCN 1.0
+    bool vcn1AvcEncode {false}; // -tavcn1avcenc: expose VCN 1.0 H.264/AVC hardware encode (requires VCN1 encoder page patches)
+    bool vcn1HevcEncode {false};// -tavcn1hevcenc: expose VCN 1.0 HEVC Main (8-bit) hardware encode
     bool forceIgpu {false};     // -taforceigpu
     bool unifiedMemory {false}; // -tauma: pageable backing, native-small, hot cache, PTE coalescing
     bool suppressGpuFatal {false}; // -tasuppressgpu (diagnostic only): log & return from

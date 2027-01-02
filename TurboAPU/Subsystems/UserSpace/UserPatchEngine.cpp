@@ -11,6 +11,7 @@
 #include <Core/PatchUtils.hpp>
 #include <Headers/kern_mach.hpp>
 #include <Headers/kern_util.hpp>
+#include <Subsystems/Media/VcnMediaController.hpp>
 #include <Subsystems/Memory/X5000Memory.hpp>
 #include <Subsystems/UserSpace/DisplayPatches.hpp>
 #include <Subsystems/UserSpace/UserPatchEngine.hpp>
@@ -35,6 +36,75 @@ DisplayPatches gDisplayPatches {};
 SharedCacheIdentity gSharedCacheId {};
 SubsystemStatus gStatus {"UserSpace", SubsystemHealth::Uninitialized, "none", 0, 0};
 uint32_t gUmaAppliedSiteCounts[64] {};
+
+/// Shared-cache file pages that host the VCN1 encoder rules: the command-packet rules
+/// (VADriver2 __TEXT page 0x4B000) and the HEVC PPS writer rules that force
+/// cu_qp_delta_enabled_flag=0 and skip diff_cu_qp_delta_depth (VADriver2 __TEXT page 0x27000).
+///
+/// The "page scanned" state must be tracked PER VNODE. Every dyld subcache file has pages
+/// at the very same file offsets, so a global offset flag is flipped by an unrelated
+/// subcache's page 0x10B27000 long before AMDRadeonVADriver2's own encodePPS page ever
+/// faults in. That turned 0.7.12's strict gate into a deadlock: the gate became strict
+/// (ps page "seen") while the PPS rules still had zero hits because the PPS page is only
+/// executed after a HEVC encode context is accepted, so every HEVC encode context was
+/// rejected (allowed=1 rulesReady=0) and VideoToolbox silently fell back to software.
+/// Only the vnode that produced real encoder rule hits (the AMDRadeonVADriver2 image
+/// vnode) is treated as the encoder host; both encoder pages must be validated on that
+/// same vnode before the gate turns strict.
+constexpr uint64_t kVcn1EncoderRulesPageOffset = 0x10B4B000ULL;
+constexpr uint64_t kVcn1EncoderPpsPageOffset   = 0x10B27000ULL;
+constexpr size_t   kVcn1EncoderVnodeSlots      = 8;
+uint64_t gVcn1EncoderVnodeKey[kVcn1EncoderVnodeSlots] {0};
+uint8_t  gVcn1EncoderVnodeMask[kVcn1EncoderVnodeSlots] {0};
+uint64_t gVcn1EncoderHostVnode {0};
+bool gVcn1EncoderPageScanned {false};
+bool gVcn1AvcEncodeGate {false};
+
+static void noteVcn1EncoderPageVnode(uint64_t vnodeKey, uint8_t pageBit) {
+    if (vnodeKey == 0) {
+        return;
+    }
+    size_t freeSlot = kVcn1EncoderVnodeSlots;
+    for (size_t i = 0; i < kVcn1EncoderVnodeSlots; ++i) {
+        const uint64_t k = __atomic_load_n(&gVcn1EncoderVnodeKey[i], __ATOMIC_ACQUIRE);
+        if (k == vnodeKey) {
+            __atomic_fetch_or(&gVcn1EncoderVnodeMask[i], pageBit, __ATOMIC_RELEASE);
+            return;
+        }
+        if (k == 0 && freeSlot == kVcn1EncoderVnodeSlots) {
+            freeSlot = i;
+        }
+    }
+    if (freeSlot < kVcn1EncoderVnodeSlots) {
+        __atomic_store_n(&gVcn1EncoderVnodeKey[freeSlot], vnodeKey, __ATOMIC_RELEASE);
+        __atomic_store_n(&gVcn1EncoderVnodeMask[freeSlot], pageBit, __ATOMIC_RELEASE);
+    }
+}
+
+static void refreshVcn1EncoderPageScanned() {
+    const uint64_t host = __atomic_load_n(&gVcn1EncoderHostVnode, __ATOMIC_ACQUIRE);
+    if (host == 0) {
+        return;
+    }
+    for (size_t i = 0; i < kVcn1EncoderVnodeSlots; ++i) {
+        if (__atomic_load_n(&gVcn1EncoderVnodeKey[i], __ATOMIC_ACQUIRE) == host &&
+            __atomic_load_n(&gVcn1EncoderVnodeMask[i], __ATOMIC_ACQUIRE) == 3U) {
+            __atomic_store_n(&gVcn1EncoderPageScanned, true, __ATOMIC_RELEASE);
+            return;
+        }
+    }
+}
+
+static void markVcn1EncoderHostVnode(uint64_t vnodeKey) {
+    if (vnodeKey == 0) {
+        return;
+    }
+    const uint64_t cur = __atomic_load_n(&gVcn1EncoderHostVnode, __ATOMIC_ACQUIRE);
+    if (cur != vnodeKey) {
+        __atomic_store_n(&gVcn1EncoderHostVnode, vnodeKey, __ATOMIC_RELEASE);
+    }
+    refreshVcn1EncoderPageScanned();
+}
 
 #ifdef KERNEL
 /// APFS vnop_verify presents a file range with a data buffer, so the restore
@@ -140,9 +210,11 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
     if (gPageCache.reapplyCachedSite(tag, pageData, 4096, reinterpret_cast<uint64_t>(vp), pageOffset)) {
         return;
     }
-    if (gPageCache.isDiscoveryCompleted()) {
-        return;
-    }
+    // NOTE: discoveryCompleted must NOT stop page scanning. It only means every *core* rule has been
+    // satisfied. Rules living on lazily validated pages (VADriver2 encoder/decoder code) otherwise
+    // never get their hits counted or their bytes applied on pages first executed after boot-time
+    // Metal setup, and gated features (VCN1 encoder contexts) stay disabled forever. Already
+    // patched pages still take the O(1) reapplyCachedSite fast path above.
 
     auto umaSitesComplete = []() {
         if (!X5000Memory::requested()) {
@@ -178,6 +250,16 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
     PatchTargetKind target {};
     if (!gVnodeClassifier.classify(static_cast<vnode_t>(vp), target)) {
         return;
+    }
+    if (target == PatchTargetKind::SharedCache) {
+        const uint64_t vnodeKey = reinterpret_cast<uint64_t>(vp);
+        if (pageOffset == kVcn1EncoderRulesPageOffset) {
+            noteVcn1EncoderPageVnode(vnodeKey, 1U);
+            refreshVcn1EncoderPageScanned();
+        } else if (pageOffset == kVcn1EncoderPpsPageOffset) {
+            noteVcn1EncoderPageVnode(vnodeKey, 2U);
+            refreshVcn1EncoderPageScanned();
+        }
     }
     if (X5000Memory::requested()) {
         size_t umaCount = 0;
@@ -245,6 +327,11 @@ void handleValidatedPage(void* vp, uint64_t pageOffset, uint8_t* pageData) {
     }
     const uint32_t patched = gDisplayPatches.scanAndPatchPage(target, tag, pageData, 4096, gPageCache,
                                                               reinterpret_cast<uint64_t>(vp), pageOffset);
+    if (patched > 0 && target == PatchTargetKind::SharedCache &&
+        (pageOffset == kVcn1EncoderRulesPageOffset || pageOffset == kVcn1EncoderPpsPageOffset)) {
+        // Real hits on an encoder page identify the AMDRadeonVADriver2 image vnode.
+        markVcn1EncoderHostVnode(reinterpret_cast<uint64_t>(vp));
+    }
     if (patched > 0) {
         SYSLOG("TurboAPU", "UserPatchEngine: patched target=%u hits=%u completed=%d",
                static_cast<uint32_t>(target), gDisplayPatches.totalHits(), gDisplayPatches.allCompleted() ? 1 : 0);
@@ -424,6 +511,7 @@ void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
     gSharedCacheId.reset();
     MetalTopologyParams metalParams {};
     const auto& prof = Controller::singleton().profile();
+    const auto& cfg  = Config::current();
     gVnodeClassifier.setTargetArchitecture(prof.architecture);
     if (prof.architecture == ApuArchitecture::VegaGfx9) {
         if (prof.dcn == DcnVersion::Dcn21) {
@@ -434,9 +522,17 @@ void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
             metalParams.addrLibCs2 = 0x03U;
         }
     }
+    const auto& pci = Controller::singleton().pci();
+    const bool hasExternalAmdGpu = pci.hasExternalAmdGpu();
+    Vcn1PatchParams vcn1Params {};
+    vcn1Params.decodeEnabled     = Media::isVcn1DecodeRequested(prof, cfg, hasExternalAmdGpu);
+    vcn1Params.encodeEnabled     = Media::isVcn1EncodeEnabled(prof, cfg, hasExternalAmdGpu);
+    vcn1Params.hevcEncodeEnabled = Media::isVcn1HevcEncodeEnabled(prof, cfg, hasExternalAmdGpu);
+    // VCN1 AVC rate-control stub (addPacket hook + RC cave): only for VCN 1.0 with -tavcn1 + -tavcn1avcenc.
+    vcn1Params.avcEncodeEnabled  = Media::isVcn1AvcEncodeEnabled(prof, cfg, hasExternalAmdGpu);
+    __atomic_store_n(&gVcn1AvcEncodeGate, vcn1Params.avcEncodeEnabled, __ATOMIC_RELEASE);
     gDisplayPatches.resetForArchitecture(prof.architecture, flags, static_cast<uint32_t>(getKernelVersion()),
-                                         metalParams);
-
+                                         metalParams, {}, vcn1Params);
 #ifdef KERNEL
     gCsPagePool.init();
     gCsRangePool.init();
@@ -474,9 +570,10 @@ void UserPatchEngine::processPatcher(KernelPatcher& patcher) {
     SYSLOG("TurboAPU", "UserPatchEngine: cs_validate_page=%d cs_validate_range=%d",
            gOrgCsValidatePage != 0 ? 1 : 0, gOrgCsValidateRange != 0 ? 1 : 0);
 
-    DBGLOG("TurboAPU", "UserPatchEngine: health=%s metalSE=%d glFix=%d vda=%d",
+    DBGLOG("TurboAPU", "UserPatchEngine: health=%s metalSE=%d glFix=%d vda=%d vcn1=%d vcn1enc=%d vcn1hevcenc=%d vcn1avcenc=%d",
            subsystemHealthName(gStatus.health), flags.enableMetalSeFix ? 1 : 0, flags.enableGlDualSource ? 1 : 0,
-           flags.enableVda ? 1 : 0);
+           flags.enableVda ? 1 : 0, vcn1Params.decodeEnabled ? 1 : 0, vcn1Params.encodeEnabled ? 1 : 0,
+           vcn1Params.hevcEncodeEnabled ? 1 : 0, vcn1Params.avcEncodeEnabled ? 1 : 0);
 }
 
 void UserPatchEngine::processApfs(KernelPatcher& patcher, size_t id, mach_vm_address_t slide, size_t size) {
@@ -505,6 +602,52 @@ const SubsystemStatus& UserPatchEngine::status() {
 
 SharedCacheIdentity& UserPatchEngine::sharedCacheIdentity() {
     return gSharedCacheId;
+}
+
+bool UserPatchEngine::vcn1EncoderRulesReady(bool hevc) {
+    if (gDisplayPatches.vcn1EncoderPatchesReady(hevc)) {
+        return true;
+    }
+    uint32_t applied = 0U;
+    uint32_t total   = 0U;
+    gDisplayPatches.vcn1EncoderRuleStats(hevc, applied, total);
+    if (total == 0U) {
+        return false;
+    }
+    // Until the encoder command page has actually been validated and scanned its rules are
+    // "pending": the cs_validate_page hook applies them before the first instruction on that page
+    // executes, so the encode context may be created optimistically. Once the page has been
+    // scanned and hits are still missing, the patterns do not match this driver build and the
+    // context has to be rejected.
+    return !__atomic_load_n(&gVcn1EncoderPageScanned, __ATOMIC_ACQUIRE);
+}
+
+bool UserPatchEngine::vcn1EncoderPageScanned() {
+    return __atomic_load_n(&gVcn1EncoderPageScanned, __ATOMIC_ACQUIRE);
+}
+
+uint64_t UserPatchEngine::vcn1EncoderHostVnode() {
+    return __atomic_load_n(&gVcn1EncoderHostVnode, __ATOMIC_ACQUIRE);
+}
+
+void UserPatchEngine::vcn1EncoderRuleStats(bool hevc, uint32_t& applied, uint32_t& total) {
+    gDisplayPatches.vcn1EncoderRuleStats(hevc, applied, total);
+}
+
+uint32_t UserPatchEngine::debugRuleState(const char* label) {
+    return gDisplayPatches.debugRuleState(label);
+}
+
+uint32_t UserPatchEngine::debugCompletedRuleCount() {
+    return gDisplayPatches.debugCompletedRuleCount();
+}
+
+uint32_t UserPatchEngine::debugTotalHits() {
+    return gDisplayPatches.totalHits();
+}
+
+bool UserPatchEngine::vcn1AvcEncodeGateEnabled() {
+    return __atomic_load_n(&gVcn1AvcEncodeGate, __ATOMIC_ACQUIRE);
 }
 
 } // namespace TurboAPU::Subsystems::UserSpace

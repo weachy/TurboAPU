@@ -87,14 +87,21 @@ def handlers():
         return src[i:src.index(stop, i)]
 
     return "\n".join([
+        "using ChannelWaitStampFn = bool (*)(void*, uint32_t);\n"
+        "using ChannelSubmitFn = uint64_t (*)(void*, void*);\n"
+        "using AccelWaitStampFn = uint32_t (*)(void*, int, uint32_t, uint32_t*);\n"
+        "using VideoContextStartFn = bool (*)(void*);\n"
+        "using VideoContextStopFn = void (*)(void*);\n" +
         section("using ResetAndReplayFn =", "NewVideoContextFn gOrgX5000NewVideoContext"),
         section("ResetAndReplayFn gOrgResetAndReplay", "uint32_t gMmhubMmioApplied"),
         section("uint32_t gGroupResets", "uint32_t gVcnEngineResets") +
         "uint32_t gVcnEngineResets {};\nuint32_t gVcnRingClears {};\nuint32_t gVcnResetRingClears {};",
-        section("constexpr uint32_t kVcnChannelDec", "constexpr size_t kSdmaGfxHubPollOff"),
+        section("constexpr uint32_t kVcnChannelDec", "uint32_t gVcnSelfHealEvents"),
+        section("constexpr size_t kHwEngineVcn0Offset", "constexpr size_t kSdmaGfxHubPollOff"),
         section("struct SubmitCmdBufInfoHeader", "void patchMmhubMmioBarrier"),
         section("bool isApuVcnChannel(", "bool matchVideoCompletion("),
-        section("class VcnReservation {", "// Check the loaded image"),
+        section("class VcnReservation {", "// sVideoContextCreateInfo + 4 holds"),
+        section("// The X5000HWLibs decode ring is a 256-entry", "// Check the loaded image"),
     ])
 
 

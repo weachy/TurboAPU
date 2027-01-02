@@ -98,6 +98,7 @@ void VegaGfx9Backend::processKext(KernelPatcher& patcher, size_t id, mach_vm_add
         Subsystems::Media::VcnMediaController::processHWLibs(patcher, id, slide, size, hwProfile, hasExtAmd);
         if (pciDev != nullptr) {
             AccelX5000::publishHwLibsDiagnostics(pciDev->igpu());
+            Subsystems::Media::VcnMediaController::publishDiagnostics(pciDev->igpu());
         }
     } else if (id == Controller::kextLoadIndex(KextSlot::X6000FB)) {
         DBGLOG("TurboAPU", "VegaGfx9: kext X6000FB");

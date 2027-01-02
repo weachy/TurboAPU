@@ -25,6 +25,7 @@
 3. Optional boot arguments in `config.plist` (`NVRAM -> Add -> boot-args`):
    - Add `-taoled` if your laptop uses an OLED internal panel.
    - Add `-tauma` if your BIOS UMA framebuffer size is `< 1 GiB` (experimental; see `Known Limitations` for more details).
+   - Add `-tavcn1` on Raven / Picasso / Raven2 to opt in to the ported VCN 1.0 hardware decoder (optionally `-tavcn1hevc -tavcn1hevc10 -tavcn1avcenc -tavcn1hevcenc`; see [docs/VCN2_MEDIA_BRIDGE.md](docs/VCN2_MEDIA_BRIDGE.md)).
 
 ## Known Limitations
 
@@ -48,6 +49,11 @@
 | `-taforcevda` | Force iGPU VDA when an external AMD GPU is present |
 | `-taforceigpu` | Force driving the AMD iGPU even when a compatible dGPU is active |
 | `-tauma` | Enable experimental pageable unified-memory backing on supported Renoir-family APUs (complete path: native-small placement, 256 MiB hot backing cache, PTE map/release coalescing, pooled hand-back, dynamic Metal/OpenGL budgets) |
+| `-tavcn1` | Enable the ported VCN 1.0 decode/encode path on Raven / Picasso / Raven2 (requires VDA enabled; ignored with `-tanovda`) |
+| `-tavcn1hevc` | With `-tavcn1`: enable VCN 1.0 HEVC Main 8-bit decode |
+| `-tavcn1hevc10` | With `-tavcn1`: enable VCN 1.0 HEVC Main 10 decode |
+| `-tavcn1avcenc` | With `-tavcn1`: enable VCN 1.0 AVC/H.264 encode |
+| `-tavcn1hevcenc` | With `-tavcn1`: enable VCN 1.0 HEVC Main 8-bit encode (ignored with `-tanohevc`) |
 
 For diagnostic/internal flags (`-tanopsp`, `-tasmustub`, `-tasuppressgpu`, `-tadump`) and log collection, see [docs/TESTING_AND_DEBUGGING.md](docs/TESTING_AND_DEBUGGING.md).
 

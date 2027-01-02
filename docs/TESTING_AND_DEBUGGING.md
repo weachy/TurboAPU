@@ -15,7 +15,7 @@ If `./macos-samples/` is not populated, `verify-kc` and `verify-dyld` skip missi
 
 ## 2. On-Hardware Regression Checklist
 - **Kext Load Order**: `Lilu.kext` (>= 1.7.0) -> `TurboAPU.kext` -> `AppleALC.kext` (must load after `TurboAPU.kext`). Remove `WhateverGreen.kext`.
-- **Boot Args**: `-tadbg` for verbose logging (`-taoled` for OLED AUX backlight; `-taedpdelay` to opt in to the 250 ms embedded eDP power-on settling delay; `-taoff` to disable).
+- **Boot Args**: `-tadbg` for verbose logging (`-taoled` for OLED AUX backlight; `-taedpdelay` to opt in to the 250 ms embedded eDP power-on settling delay; `-tavcn1` for the VCN 1.0 decode/encode path with optional `-tavcn1hevc -tavcn1hevc10 -tavcn1avcenc -tavcn1hevcenc`; `-taoff` to disable).
 - **Unified Memory**: `-tauma` enables the complete experimental path on Renoir-family APUs (native-small placement, hot backing cache, PTE map/release coalescing, pooled hand-back, and dynamic Metal/OpenGL budgets); there are no separate UMA tuning boot arguments. Inspect `debug.turboapu_uma` via `sysctl` for residency, pool, cache, budget, and PTE telemetry, and check the GPU's `TurboAPUUnifiedMemory` IORegistry property for activation state. See [X5000_UNIFIED_MEMORY.md](X5000_UNIFIED_MEMORY.md).
   - `TurboAPUUnifiedMemoryMappedCache` reports whether the optional mapped-texture ABI and route checks passed. Compare `debug.turboapu_uma.hot_cache_mapped_hits` with `pool_large_requests` over the same workload.
   - `debug.turboapu_uma.hot_cache_medium_mapped_hits` counts the subset of mapped hits over 4 MiB through 24 MiB. Compare with `native_small_fallback_budget`, `pool_requests` and `pte_map_entries`. Native allocations bypass this cache.
@@ -29,6 +29,8 @@ If `./macos-samples/` is not populated, `verify-kc` and `verify-dyld` skip missi
   - Run `sysctl debug.turboapu_vcn` after VCN2 starts. Compare `engine_resets`, `group_resets`, `fence_replays` and `faults_cleared` before and after playback or wake. These counters are live. The matching IORegistry properties are startup snapshots.
   - `turboapu-disp-timing` (with `-tadbg`): bounded display bring-up waterfall (`t=` / `dur=` in ms) for `powerUp`, `detectAll`, `detectLink`, `dpPwrCtrl`, `trainAttempt`, and `connEn`
   - `turboapu-s3-smu-stats` (with `-tadbg`): SMU10/SMU12 S3 power-event counters (`down=… up=… fwWait=… retry=…`) confirming MP1 firmware readiness wait and retry behavior on wake
+  - `turboapu-vcn1-mode`: `disabled-vcn1-optin` / `vcn1-pending` / `vcn1-ready`; `turboapu-vcn-hevc-dec`, `turboapu-vcn-hevc10-dec`, `turboapu-vcn-encode`, `turboapu-vcn1-avc-enc`, `turboapu-vcn1-hevc-enc`: advertised VCN 1.0 capabilities
+  - `turboapu-vcn1-enc-rules-applied` / `turboapu-vcn1-enc-rules-total`: encoder patch-hit gate; `turboapu-vcn1-enc-ctx-ok` / `turboapu-vcn1-enc-ctx-rejected`: encode-context gate counters; `turboapu-vcn1-avc-enc-ctx-ok` / `turboapu-vcn1-hevc-enc-ctx-ok`: per-codec admissions (see [VCN2_MEDIA_BRIDGE.md](VCN2_MEDIA_BRIDGE.md))
 - **Functional Matrix**:
   - [ ] Boot & detection (`turboapu-family`, `turboapu-dcn`, `turboapu-vcn`)
   - [ ] Internal panel brightness slider (PWM / OLED AUX nits)

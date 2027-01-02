@@ -27,6 +27,25 @@ void clearRingBytes(void* address, int value, size_t length) {
     assert(value == 0 && length == sizeof(descriptors));
     std::memset(descriptors, value, length);
 }
+// VCN1-only self-healing symbols referenced by the shared reset wrappers.
+// gVcn1Mode stays false here: this test exercises the upstream VCN 2.x reset path.
+constexpr uint64_t kVcnCooldownNs = 15000000000ULL;
+constexpr int kVcnStampIdxFirst = 12;
+constexpr uint32_t kVcnStuckAnyStamp = 0xFFFFFFFFU;
+bool gVcn1Mode {};
+uint32_t gLastResetCh {}, gLastResetRings {}, gLastResetOk {};
+uint32_t gLastGroupResetCh {}, gLastGroupResetMask {};
+void markVcnStampStuck(int, uint32_t) {}
+void triggerVcnSelfHealingCooldown(const char*) {}
+void vcnSetCooldown(uint64_t) {}
+void vcnTrace(const char*, uint32_t = 0, uint32_t = 0, uint32_t = 0, uint32_t = 0) {}
+void refreshDiagnostics(bool = false) {}
+uint32_t gDecCommits {}, gDecCommitFlags2 {}, gDecCommitZeroIb {}, gDecLastFlags {}, gDecLastIbSize {}, gDecLastTs {};
+uint32_t gEncCommits {}, gEncCommitFlags2 {}, gEncCommitZeroIb {}, gEncCommitBadFlags {}, gEncLastFlags {},
+         gEncLastIbSize {}, gEncLastTs {}, gEncFirstFlags {}, gEncFirstIbSize {}, gEncFirstTs {};
+char gEncInfoDump[0xA1] {};
+bool gEncInfoDumpDone {}, gEncInfoDumpPending {};
+void vcnHexDump(char* out, size_t outLen, const void*, size_t) { if (outLen) out[0] = 0; }
 #define memset clearRingBytes
 #include "handlers.inc"
 #undef memset
