@@ -22,6 +22,20 @@ bool routeSymbolSafe(KernelPatcher& patcher, size_t id, const char* symbol, mach
 const uint8_t* findPattern(const uint8_t* haystack, size_t haystackLen, const uint8_t* pattern, const uint8_t* mask,
                            size_t patternLen);
 
+/**
+ * @brief Finds a single unique masked byte-pattern match within a buffer.
+ *
+ * @param[in] haystack    Base pointer of the memory region to scan.
+ * @param[in] haystackLen Length of the region in bytes.
+ * @param[in] pattern     Expected byte sequence.
+ * @param[in] mask        Optional bitmask of length patternLen, or nullptr for exact match.
+ * @param[in] patternLen  Length of pattern (and mask, if non-null) in bytes.
+ *
+ * @return Pointer to the sole match in haystack, or nullptr if absent or matched more than once.
+ */
+const uint8_t* findUniquePattern(const uint8_t* haystack, size_t haystackLen, const uint8_t* pattern,
+                                 const uint8_t* mask, size_t patternLen);
+
 bool patchBytesSafe(void* target, const uint8_t* replacement, const uint8_t* mask, size_t len);
 
 size_t findAndPatchPattern(mach_vm_address_t base, size_t regionSize, const uint8_t* pattern, const uint8_t* mask,

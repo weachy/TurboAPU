@@ -22,6 +22,7 @@
 		A1000001000000000000000C /* DisplayX6000.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000001B /* DisplayX6000.cpp */; };
 		A1000001000000000000000D /* AtomVramPsp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000001E /* AtomVramPsp.cpp */; };
 		A1000001000000000000000E /* Backlight.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000020 /* Backlight.cpp */; };
+		A10000010000000000000041 /* DisplayProtocol.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000043 /* DisplayProtocol.cpp */; };
 		A1000001000000000000000F /* DisplayTopology.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000022 /* DisplayTopology.cpp */; };
 		A10000010000000000000010 /* DisplayPipeVrr.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000024 /* DisplayPipeVrr.cpp */; };
 		A10000010000000000000011 /* AudioDcn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000026 /* AudioDcn.cpp */; };
@@ -70,6 +71,8 @@
 		A1000002000000000000001E /* AtomVramPsp.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AtomVramPsp.cpp; sourceTree = "<group>"; };
 		A1000002000000000000001F /* Backlight.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ../../Subsystems/Display/Backlight.hpp; sourceTree = "<group>"; };
 		A10000020000000000000020 /* Backlight.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Subsystems/Display/Backlight.cpp; sourceTree = "<group>"; };
+		A10000020000000000000042 /* DisplayProtocol.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ../../Subsystems/Display/DisplayProtocol.hpp; sourceTree = "<group>"; };
+		A10000020000000000000043 /* DisplayProtocol.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Subsystems/Display/DisplayProtocol.cpp; sourceTree = "<group>"; };
 		A10000020000000000000021 /* DisplayTopology.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ../../Subsystems/Display/DisplayTopology.hpp; sourceTree = "<group>"; };
 		A10000020000000000000022 /* DisplayTopology.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ../../Subsystems/Display/DisplayTopology.cpp; sourceTree = "<group>"; };
 		A10000020000000000000023 /* DisplayPipeVrr.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DisplayPipeVrr.hpp; sourceTree = "<group>"; };
@@ -161,6 +164,8 @@
 				A1000002000000000000001E /* AtomVramPsp.cpp */,
 				A1000002000000000000001F /* Backlight.hpp */,
 				A10000020000000000000020 /* Backlight.cpp */,
+				A10000020000000000000042 /* DisplayProtocol.hpp */,
+				A10000020000000000000043 /* DisplayProtocol.cpp */,
 				A10000020000000000000021 /* DisplayTopology.hpp */,
 				A10000020000000000000022 /* DisplayTopology.cpp */,
 				A10000020000000000000023 /* DisplayPipeVrr.hpp */,
@@ -276,6 +281,7 @@
 				A1000001000000000000000C /* DisplayX6000.cpp in Sources */,
 				A1000001000000000000000D /* AtomVramPsp.cpp in Sources */,
 				A1000001000000000000000E /* Backlight.cpp in Sources */,
+				A10000010000000000000041 /* DisplayProtocol.cpp in Sources */,
 				A1000001000000000000000F /* DisplayTopology.cpp in Sources */,
 				A10000010000000000000010 /* DisplayPipeVrr.cpp in Sources */,
 				A10000010000000000000011 /* AudioDcn.cpp in Sources */,

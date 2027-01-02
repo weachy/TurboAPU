@@ -23,6 +23,8 @@ test: gen-patches
 	./build/Tests/test_vega_regs
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_backlight_vram.cpp TurboAPU/Core/HardwareProfile.cpp -o build/Tests/test_backlight_vram
 	./build/Tests/test_backlight_vram
+	clang++ -std=c++17 -Wall -Wextra -Werror -ITurboAPU Tests/test_display_protocol.cpp -o build/Tests/test_display_protocol
+	./build/Tests/test_display_protocol
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_topology_vrr_dualgpu.cpp TurboAPU/Core/HardwareProfile.cpp -o build/Tests/test_topology_vrr_dualgpu
 	./build/Tests/test_topology_vrr_dualgpu
 	clang++ -std=c++17 -Wall -Wextra -ITurboAPU Tests/test_subsystems.cpp TurboAPU/Core/HardwareProfile.cpp -o build/Tests/test_subsystems

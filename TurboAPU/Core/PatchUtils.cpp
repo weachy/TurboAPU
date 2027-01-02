@@ -46,6 +46,23 @@ const uint8_t* findPattern(const uint8_t* haystack, size_t haystackLen, const ui
     return PatternMatch::findPattern(haystack, haystackLen, pattern, mask, patternLen);
 }
 
+const uint8_t* findUniquePattern(const uint8_t* haystack, size_t haystackLen, const uint8_t* pattern,
+                                 const uint8_t* mask, size_t patternLen) {
+    if (haystack == nullptr || pattern == nullptr || patternLen == 0 || haystackLen < patternLen) {
+        return nullptr;
+    }
+    const auto* hit = findPattern(haystack, haystackLen, pattern, mask, patternLen);
+    if (hit == nullptr) {
+        return nullptr;
+    }
+    const size_t nextOffset = static_cast<size_t>(hit - haystack) + 1U;
+    if (nextOffset <= haystackLen - patternLen &&
+        findPattern(haystack + nextOffset, haystackLen - nextOffset, pattern, mask, patternLen) != nullptr) {
+        return nullptr;
+    }
+    return hit;
+}
+
 bool patchBytesSafe(void* target, const uint8_t* replacement, const uint8_t* mask, size_t len) {
     if (target == nullptr || replacement == nullptr || len == 0) {
         return false;

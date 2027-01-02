@@ -944,15 +944,22 @@ inline bool wrapGetDisplayInfo(void* self, uint32_t fbIndex, bool isCrtEnabled, 
                 feds[fbIndex].srcH    = timingInfo.detailedInfo.v2.verticalScaled;
             }
             if (fbInfo->isOnline) {
-                const uint64_t vTotalMin = timingInfo.detailedInfo.v2.verticalBlanking +
+                constexpr uint64_t kMinPixelClockHz      = 1000000ULL;    // 1 MHz lower sanity bound
+                constexpr uint64_t kMaxHorizontalTotalPx = 65536ULL;      // Keeps hTotal * 1e9 within 46 bits
+                constexpr uint64_t kNanosecondsPerSecond = 1000000000ULL;
+                const uint64_t vTotalMin = static_cast<uint64_t>(timingInfo.detailedInfo.v2.verticalBlanking) +
                                            timingInfo.detailedInfo.v2.verticalActive;
                 const uint64_t vTotalMax = vTotalMin + timingInfo.detailedInfo.v2.verticalBlankingExtension;
                 const uint64_t pclk      = timingInfo.detailedInfo.v2.pixelClock;
                 uint64_t hLineTime       = 0ULL;
-                if (pclk != 0ULL) {
-                    const uint64_t hTotal = timingInfo.detailedInfo.v2.horizontalBlanking +
+                if (pclk >= kMinPixelClockHz) {
+                    const uint64_t hTotal = static_cast<uint64_t>(timingInfo.detailedInfo.v2.horizontalBlanking) +
                                             timingInfo.detailedInfo.v2.horizontalActive;
-                    nanoseconds_to_absolutetime(hTotal * 1000000000ULL / pclk, &hLineTime);
+                    if (hTotal > 0ULL && hTotal <= kMaxHorizontalTotalPx) {
+                        // hTotal * 1e9 <= 6.55e13 (46 bits), avoiding 128-bit division (__udivti3).
+                        const uint64_t lineNs = (hTotal * kNanosecondsPerSecond) / pclk;
+                        nanoseconds_to_absolutetime(lineNs, &hLineTime);
+                    }
                 }
                 auto& vrr                       = memberAt<DcnVrrTimestampInfo13>(self, 0x520U);
                 vrr.lastTransactionTimestamp    = 0ULL;

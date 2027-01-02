@@ -143,14 +143,26 @@ IOReturn wrapPresenterHandleTransactions(void* self, void* transaction) {
             nextFrame = now;
         }
         if (txComplete == 0ULL) {
-            const uint64_t vBlankTime = memberAt<uint64_t>(self, 0xF0U);
-            uint64_t       fallback   = vBlankTime;
+            constexpr size_t kPresenterHLineTimeOffset  = 0xD0U;
+            constexpr size_t kPresenterVBlankTimeOffset = 0xF0U;
+            constexpr size_t kPresenterVTotalMinOffset  = 0x16BCU;
+            constexpr uint32_t kMaxVTotalLines          = 32768U;
+            constexpr uint64_t kMaxFrameDurationNs      = 1000000000ULL; // 1 Hz lower bound
+            constexpr uint64_t kDefaultFrameDurationNs  = 16666667ULL;   // 60 Hz fallback
+
+            const uint64_t vBlankTime = memberAt<uint64_t>(self, kPresenterVBlankTimeOffset);
+            uint64_t fallback         = (vBlankTime != 0ULL && vBlankTime <= kMaxFrameDurationNs) ? vBlankTime : 0ULL;
             if (fallback == 0ULL) {
-                const uint64_t hLineTime = memberAt<uint64_t>(self, 0xD0U);
-                const uint32_t vTotalMin = memberAt<uint32_t>(self, 0x16BCU);
-                fallback                 = (hLineTime != 0ULL && vTotalMin != 0U) ? (hLineTime * vTotalMin) : 16666667ULL;
+                const uint64_t hLineTime = memberAt<uint64_t>(self, kPresenterHLineTimeOffset);
+                const uint32_t vTotalMin = memberAt<uint32_t>(self, kPresenterVTotalMinOffset);
+                if (hLineTime != 0ULL && vTotalMin != 0U && vTotalMin <= kMaxVTotalLines &&
+                    hLineTime <= (kMaxFrameDurationNs / vTotalMin)) {
+                    fallback = hLineTime * vTotalMin;
+                } else {
+                    fallback = kDefaultFrameDurationNs;
+                }
             }
-            txComplete = now + fallback;
+            txComplete = (now <= UINT64_MAX - fallback) ? (now + fallback) : UINT64_MAX;
         }
         if (!vrrActive || reqTime == 0ULL) {
             if (minNext == 0ULL) {

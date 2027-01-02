@@ -149,6 +149,9 @@ X6000FB_DEFINED_SYMBOLS = [
     "__ZN34AMDRadeonX6000_AmdRadeonController10doGPUPanicEPKcz",
     "__ZNK34AMDRadeonX6000_AmdRadeonController18messageAcceleratorE25_eAMDAccelIOFBRequestTypePvS1_S1_",
     "__ZNK30AMDRadeonX6000_AmdAgdcServices13getVendorInfoEP16AGDCVendorInfo_tm",
+    "__ZN30AMDRadeonX6000_AmdAgdcServices17auxStreamTransferEP21AGDCStreamAccessAUX_tm",
+    "__ZN35AMDRadeonX6000_AmdRadeonFramebuffer21getCurrentDisplayModeEPiS0_",
+    "__ZN35AMDRadeonX6000_AmdRadeonFramebuffer27getTimingInfoForDisplayModeEiP19IOTimingInformation",
 ]
 
 X5000_DEFINED_SYMBOLS = [
@@ -174,6 +177,11 @@ X5000_DEFINED_SYMBOLS = [
     "__ZN31AMDRadeonX5000_AMDGFX9PM4Engine10gMetaClassE",
     "__ZN32AMDRadeonX5000_AMDGFX9SDMAEngine10gMetaClassE",
     "__ZN29AMDRadeonX5000_AMDSWScheduler7advanceERNS_12HwChannelCtxE",
+]
+
+APPLE_BACKLIGHT_DEFINED_SYMBOLS = [
+    "__ZN15AppleIntelPanel10setDisplayEP9IODisplay",
+    "__ZN16AppleIntelPanelA12doIntegerSetEP12OSDictionaryPK8OSSymbolj",
 ]
 
 
@@ -437,6 +445,8 @@ PATTERN_SOURCES = {
     "AccelX5000.cpp": "TurboAPU/Backends/VegaGfx9/AccelX5000.cpp",
     "HwLibsPatcher.cpp": "TurboAPU/Backends/VegaGfx9/HwLibsPatcher.cpp",
     "DisplayX6000.cpp": "TurboAPU/Backends/VegaGfx9/DisplayX6000.cpp",
+    "Backlight.cpp": "TurboAPU/Subsystems/Display/Backlight.cpp",
+    "DisplayProtocol.cpp": "TurboAPU/Subsystems/Display/DisplayProtocol.cpp",
 }
 
 # Each group is (name, source, bundle_id, kind, variants, min_version).
@@ -533,6 +543,54 @@ PATTERN_GROUPS = [
         [("kDpReceiverPowerCtrl1404Pat", None), ("kDpReceiverPowerCtrl13Pat", None)],
         None,
     ),
+    (
+        "x6000fb.dal_ddc_service_edid_query",
+        "DisplayProtocol.cpp",
+        X6000FB,
+        CODE,
+        [("kEdidQueryPat", "kEdidQueryMsk")],
+        None,
+    ),
+    (
+        "x6000fb.dpcd_read_callsite",
+        "DisplayProtocol.cpp",
+        X6000FB,
+        CODE,
+        [("kGetNitsReadCallPat", None)],
+        None,
+    ),
+    (
+        "x6000fb.dpcd_write_callsite",
+        "DisplayProtocol.cpp",
+        X6000FB,
+        CODE,
+        [("kSetNitsWriteCallPat", None), ("kAuxEnableWriteCallPat", None)],
+        None,
+    ),
+    (
+        "x6000fb.dc_link_set_backlight_level",
+        "Backlight.cpp",
+        X6000FB,
+        CODE,
+        [("kPwmPat144", None), ("kPwmPatPre144", None)],
+        None,
+    ),
+    (
+        "x6000fb.dc_link_set_backlight_level_nits",
+        "Backlight.cpp",
+        X6000FB,
+        CODE,
+        [("kNitsPat", "kNitsMsk")],
+        None,
+    ),
+    (
+        "x6000fb.link_create",
+        "Backlight.cpp",
+        X6000FB,
+        CODE,
+        [("kLinkPat", "kLinkMsk")],
+        None,
+    ),
 ]
 
 
@@ -574,7 +632,8 @@ def parse_route_calls(source_root: pathlib.Path) -> list[tuple[str, str, str, bo
             args = [arg.strip() for arg in call.split(",")]
             # routeSymbolSafe(patcher, id, symbol, replacement, org, slide, size [, longRoute])
             org_var = args[4] if len(args) > 4 else ""
-            long_route = not (len(args) >= 8 and args[-1] == "false")
+            last_arg = re.sub(r"/\*.*?\*/", "", args[-1]).strip() if args else ""
+            long_route = not (len(args) >= 8 and last_arg == "false")
             routes.append((path.name, sym_match.group(1), org_var, long_route))
         for match in _TX_ROUTE_CALL.finditer(text):
             call = match.group(1)
@@ -584,7 +643,8 @@ def parse_route_calls(source_root: pathlib.Path) -> list[tuple[str, str, str, bo
             args = [arg.strip() for arg in call.split(",")]
             # routeRequired(id, symbol, replacement, org, slide, size [, longRoute])
             org_var = args[3] if len(args) > 3 else ""
-            long_route = not (len(args) >= 7 and args[-1] == "false")
+            last_arg = re.sub(r"/\*.*?\*/", "", args[-1]).strip() if args else ""
+            long_route = not (len(args) >= 7 and last_arg == "false")
             routes.append((path.name, sym_match.group(1), org_var, long_route))
     return routes
 
@@ -640,10 +700,16 @@ def _disassemble_chunk(code: bytes, base: int) -> list[tuple[int, str]]:
     sect = struct.pack(
         "<16s16sQQIIIIIIII", b"__text", b"__TEXT", base, len(code), 32 + sizeofcmds, 0, 0, 0, 0x80000400, 0, 0, 0
     )
-    with tempfile.NamedTemporaryFile(suffix=".o") as tmp:
-        tmp.write(header + seg + sect + code)
-        tmp.flush()
-        out = subprocess.check_output(["objdump", "-d", "--no-show-raw-insn", tmp.name], text=True)
+    fd, tmp_name = tempfile.mkstemp(suffix=".o")
+    try:
+        with os.fdopen(fd, "wb") as tmp:
+            tmp.write(header + seg + sect + code)
+        out = subprocess.check_output(["objdump", "-d", "--no-show-raw-insn", tmp_name], text=True)
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
     insns: list[tuple[int, str]] = []
     for line in out.splitlines():
         m = re.match(r"\s*([0-9a-fA-F]+):\s+(.*)", line)
@@ -1103,6 +1169,91 @@ def parse_version(os_name: str):
     return tuple(int(part) for part in match.groups(default="0"))
 
 
+def verify_display_protocol_hooks(blob: bytes, patterns: dict[str, dict[str, bytes]]) -> list[str]:
+    """Verify DisplayProtocol/Backlight decoded call targets, dc_link offsets, and 14-byte route prologues."""
+    spans = get_kext_search_spans(blob, X6000FB, SEGMENTS_BY_KIND[CODE])
+    if not spans:
+        return ["display-hooks: missing AMDRadeonX6000Framebuffer __TEXT"]
+    start, size = spans[0]
+    text = blob[start : start + size]
+    dp = patterns["DisplayProtocol.cpp"]
+    bl = patterns["Backlight.cpp"]
+    failures: list[str] = []
+
+    def check_prologue_safe(label: str, offset: int) -> None:
+        if offset < 0 or offset + 32 > len(text):
+            failures.append(f"display-hooks: {label} offset {offset:#x} out of bounds")
+            return
+        if text[offset : offset + 4] != b"\x55\x48\x89\xe5":
+            failures.append(f"display-hooks: {label} at {offset:#x} missing push rbp; mov rbp, rsp prologue")
+            return
+        insns = _disassemble_chunk(text[offset : offset + 32], offset)
+        for ia, insn in insns:
+            if ia >= offset + 14:
+                break
+            if "(%rip)" in insn:
+                failures.append(f"display-hooks: {label} +{ia - offset} (<14B) has RIP-relative '{insn}'")
+                break
+
+    def decode_call(label: str, pat_name: str):
+        pat = dp[pat_name]
+        hits, off = count_matches(text, pat, None)
+        if hits != 1:
+            failures.append(f"display-hooks: {label} ({pat_name}) expected 1 hit, got {hits}")
+            return None
+        call_off = off + len(pat) - 1
+        if call_off + 5 > len(text) or text[call_off] != 0xE8:
+            failures.append(f"display-hooks: {label} missing CALL opcode at {call_off:#x}")
+            return None
+        rel = struct.unpack_from("<i", text, call_off + 1)[0]
+        tgt = call_off + 5 + rel
+        if tgt < 0 or tgt + 4 > len(text):
+            failures.append(f"display-hooks: {label} decoded target {tgt:#x} out of __TEXT")
+            return None
+        return tgt
+
+    edid_hits, edid_off = count_matches(text, dp["kEdidQueryPat"], dp["kEdidQueryMsk"])
+    if edid_hits == 1:
+        check_prologue_safe("dal_ddc_service_edid_query", edid_off)
+
+    read_tgt = decode_call("core_link_read_dpcd", "kGetNitsReadCallPat")
+    if read_tgt is not None:
+        check_prologue_safe("core_link_read_dpcd", read_tgt)
+
+    write_tgt_1 = decode_call("core_link_write_dpcd(0x32E)", "kSetNitsWriteCallPat")
+    write_tgt_2 = decode_call("core_link_write_dpcd(0x32F)", "kAuxEnableWriteCallPat")
+    if write_tgt_1 is not None and write_tgt_2 is not None and write_tgt_1 != write_tgt_2:
+        failures.append(
+            f"display-hooks: core_link_write_dpcd mismatch 0x32E->{write_tgt_1:#x} vs 0x32F->{write_tgt_2:#x}"
+        )
+    if write_tgt_1 is not None:
+        if text[write_tgt_1 : write_tgt_1 + 4] != b"\x55\x48\x89\xe5":
+            failures.append(f"display-hooks: core_link_write_dpcd at {write_tgt_1:#x} missing frame prologue")
+
+    link_hits, link_off = count_matches(text, bl["kLinkPat"], bl["kLinkMsk"])
+    if link_hits == 1:
+        check_prologue_safe("link_create", link_off)
+
+    nits_hits, nits_off = count_matches(text, bl["kNitsPat"], bl["kNitsMsk"])
+    if nits_hits == 1 and nits_off + 0x58 <= len(text):
+        win = text[nits_off : nits_off + 0x58]
+        for field_name, pat_name, msk_name in (
+            ("skipAuxOffset", "kCmpRbxDisp32ZeroPat", "kCmpRbxDisp32ZeroMsk"),
+            ("extCapsOffset", "kTestRbxDisp32OledPat", "kTestRbxDisp32OledMsk"),
+        ):
+            fhits, foff = count_matches(win, bl[pat_name], bl[msk_name])
+            if fhits != 1:
+                failures.append(f"display-hooks: {field_name} expected 1 hit in nits prologue, got {fhits}")
+            else:
+                disp = struct.unpack_from("<I", win, foff + 2)[0]
+                if not (0x100 <= disp <= 0x800):
+                    failures.append(f"display-hooks: {field_name} decoded offset {disp:#x} outside [0x100, 0x800]")
+    elif nits_hits == 1:
+        failures.append(f"display-hooks: kNitsPat at {nits_off:#x} too close to end of __TEXT for 0x58 scan")
+
+    return failures
+
+
 def verify_patterns(blob: bytes, patterns: dict[str, dict[str, bytes]], os_name: str):
     """Returns (failures, checks, skipped) for one kernel collection."""
     version = parse_version(os_name)
@@ -1138,7 +1289,21 @@ def verify_patterns(blob: bytes, patterns: dict[str, dict[str, bytes]], os_name:
                 break
             for segment in segments:
                 hits, offset = count_matches(segment, pattern, mask)
-                if hits > 0:
+                if group in (
+                    "x6000fb.dal_ddc_service_edid_query",
+                    "x6000fb.dpcd_read_callsite",
+                    "x6000fb.dpcd_write_callsite",
+                    "x6000fb.dc_link_set_backlight_level_nits",
+                    "x6000fb.link_create",
+                ):
+                    if hits == 1:
+                        matched = f"{name}@{offset:#x}"
+                        break
+                    if hits > 1:
+                        failures.append(f"{group}: {name} matched {hits} times (driver requires unique match)")
+                        broken = True
+                        break
+                elif hits > 0:
                     matched = f"{name}@{offset:#x}"
                     break
             if matched:
@@ -1190,11 +1355,14 @@ def main() -> int:
         missing_fb_nsect = [s for s in X6000FB_DEFINED_SYMBOLS if s not in fb_defined]
         x5_defined = get_defined_kext_symbols(blob, "com.apple.kext.AMDRadeonX5000")
         missing_x5_nsect = [s for s in X5000_DEFINED_SYMBOLS if s not in x5_defined]
+        bl_defined = get_defined_kext_symbols(blob, "com.apple.driver.AppleBacklight")
+        missing_bl_nsect = [s for s in APPLE_BACKLIGHT_DEFINED_SYMBOLS if s not in bl_defined]
         pattern_failures, pattern_checks, pattern_skipped = verify_patterns(blob, patterns, os_name)
         route_failures, route_checks = verify_routes(blob, routes, os_name)
         pattern_failures = list(pattern_failures) + route_failures
         pattern_failures.extend(verify_unmap_submission(blob, get_kext_symbol_bounds(blob, X5000)))
         pattern_failures.extend(verify_clock_bridge(blob, routes, os_name))
+        pattern_failures.extend(verify_display_protocol_hooks(blob, patterns))
         if os_name == "macOS 26.7.5":
             pattern_failures.extend(verify_vcn_recovery(blob))
             source = project_root / "TurboAPU/Subsystems/Media/VcnMediaController.cpp"
@@ -1210,10 +1378,18 @@ def main() -> int:
                 f"expected={hex(expected_gfxoff) if expected_gfxoff is not None else 'unlisted'}"
             ]
 
-        if missing_bundles or missing_syms or missing_fb_nsect or missing_x5_nsect or pattern_failures:
+        if (
+            missing_bundles
+            or missing_syms
+            or missing_fb_nsect
+            or missing_x5_nsect
+            or missing_bl_nsect
+            or pattern_failures
+        ):
             print(
                 f"[FAIL] {os_name}: missing bundles={missing_bundles} "
-                f"symbols={missing_syms} fb_nsect={missing_fb_nsect} x5_nsect={missing_x5_nsect}"
+                f"symbols={missing_syms} fb_nsect={missing_fb_nsect} x5_nsect={missing_x5_nsect} "
+                f"bl_nsect={missing_bl_nsect}"
             )
             for failure in pattern_failures:
                 print(f"       pattern {failure}")

@@ -5,7 +5,14 @@ All notable changes to `TurboAPU` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.7.6] - Unreleased
+### Added
+- VESA eDP DPCD (`0x0722`/`0x0723`) and HDR AUX nits backlight control for internal LCD panels (`Backlight`, `DisplayProtocol`).
+- Host-side DisplayID 1.3, eDP 1.4+ DPCD, and VESA backlight unit tests in `Tests/test_display_protocol.cpp`.
+
 ### Fixed
+- Repaired malformed DisplayID 1.3 extensions (`0x70`) and normalized zero eDP 1.4+ DPCD `MAX_LINK_RATE` bytes from `SUPPORTED_LINK_RATES` (`0x0010`) (`DisplayProtocol`).
+- Read live 1-byte `dpcd_sink_ext_caps` (`+0x28C`, bit 4 for OLED) and active SDR/HDR mode in `Backlight`, keeping the 2% floor scoped to OLED while allowing 0% to turn LCD panels off.
+- Guarded VRR line-time and frame-duration math against 64-bit overflow (`DcnDisplayX5000`, `DisplayPipeVrr`).
 - Recomputed RLC v2.1 save/restore slice offsets (`cntl` / `gpm` / `srm`) in `parseRlcV21Slices()` when a firmware header's offsets overlap the primary RLC ucode payload, fixing `raven2_rlc.bin` (`13852/14460/15772` shifted `-0x3200` bytes into the ucode region → `26652/27260/28572` following `reg_list`), which caused PSP `0xffff300f` (`TEE_ERROR_SIGNATURE_INVALID`) boot panics on Raven2 (e.g. Athlon Silver 3050U) APUs.
 - Suppressed false-positive `AmdRadeonController::notify(7)` (`DAL::surpriseRemoval()`) on the matched integrated APU so transient pre-`TTL::powerUp()` `0xFFFFFFFF` MMIO reads after an intermediate `DarkWake` no longer latch `isHwAttached` (`0x5F18` bit `0x08`) offline (`DisplayX6000`). Other events (`doWake`, `doSleep`, `setDisplayMode`) and non-APU controllers (eGPUs / AMD dGPUs) remain unaffected.
 

@@ -46,7 +46,8 @@ collect a clean sample of the same build before comparing hit counts.
 | `test_hardware_profile.cpp` | APU family profile & dual-GPU detection | Raven / Picasso / Raven2 / Renoir / Lucienne / Cezanne / Barcelo, planned RDNA 2, Navi 10–23 dGPU |
 | `test_pattern_match.cpp` | Masked byte-pattern scanner | Exact match, `0x00` wildcard mask, null-pointer & bounds guards |
 | `test_vega_regs.cpp` | DCN register offsets & firmware mapping | DCN 1.0 vs. DCN 2.1 pipeline parameters, `FirmwareStore` official `linux-firmware` mapping |
-| `test_backlight_vram.cpp` | Backlight (incl. OLED) & ATOMBIOS VRAM | External-display suppression (`None`), PWM, OLED AUX nits (`-taoled`), VRAM descriptors |
+| `test_backlight_vram.cpp` | Backlight & ATOMBIOS VRAM | External suppression (`None`), PWM, VESA DPCD, OLED (2% floor) & HDR AUX nits, curves, VRAM descriptors |
+| `test_display_protocol.cpp` | DisplayID 1.3, eDP 1.4+ DPCD & VESA backlight | DisplayID 1.3 repair, CTA-861 HDR luminance, eDP `0x0010` rate normalization, VESA `0x0701`-`0x0726` parsing |
 | `test_topology_vrr_dualgpu.cpp` | Multi-form-factor topology, VRR & dual-GPU matrix | Desktop/mini-PC (`FB0`/`FB1`/`FB2`), clamshell mode, wake retrain, VRR ranges, AMD+AMD and AMD+NVIDIA yield policies |
 | `test_subsystems.cpp` | Phase 3 subsystem logic | `PagePatchCache`, VCN 1.0/2.2 codec masks, ring bounds, stamp wraparound & quota recovery, stable-clock provider selection and fallback, 512 MB UMA budget, DCN 1.0/2.1 audio |
 | [`trial.py`](../Tools/vcn_repro/trial.py) | Optional VCN2 decode ring regression | Compiles by default. The [isolated 25G450 workload](../docs/TESTING_AND_DEBUGGING.md#vcn2-decode-ring-regression) checks hardware video progress and both clear counters. |

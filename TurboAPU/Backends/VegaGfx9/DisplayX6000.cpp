@@ -11,6 +11,7 @@
 #include <Backends/VegaGfx9/AudioDcn.hpp>
 #include <Subsystems/Display/Backlight.hpp>
 #include <Backends/VegaGfx9/DisplayPipeVrr.hpp>
+#include <Subsystems/Display/DisplayProtocol.hpp>
 #include <Subsystems/Display/DisplayTopology.hpp>
 #include <Backends/VegaGfx9/DisplayX6000.hpp>
 #include <Backends/VegaGfx9/HwLibsTables.hpp>
@@ -260,6 +261,7 @@ uint32_t wrapPowerUp(void* self) {
         gMessageAccelerator(self, 0x1BU, nullptr, nullptr, nullptr);
     }
     AudioDcn::onControllerPowerUp();
+    DisplayProtocol::onControllerPowerUp();
     Backlight::onControllerPowerUp();
     return ret;
 }
@@ -783,6 +785,7 @@ void DisplayX6000::processFramebuffer(KernelPatcher& patcher, size_t id, mach_vm
     applyApuFramebufferPatches(patcher, id, slide, size, profile);
     AtomVramPsp::processFramebuffer(patcher, id, slide, size, profile);
     Backlight::processFramebuffer(patcher, id, slide, size, profile);
+    DisplayProtocol::processFramebuffer(patcher, id, slide, size, profile);
     DisplayTopology::processFramebuffer(patcher, id, slide, size, profile);
     DisplayPipeVrr::processFramebuffer(patcher, id, slide, size, profile);
 }
