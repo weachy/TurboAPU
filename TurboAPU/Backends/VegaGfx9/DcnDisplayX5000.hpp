@@ -490,7 +490,9 @@ inline uint32_t getPreferredSwizzleMode2(void* alignMgr, const DcnAddr2ComputeSu
         if (gAddr2GetPref50(addrlib, &in, &out) == 0U) {
             return out.swizzleMode;
         }
-    } else if (gAddr2GetPref44 != nullptr) {
+    }
+    if (gAddr2GetPref44 != nullptr) {
+        out = {};
         DcnAddr2PrefSurfIn44 in {};
         in.flags              = infoIn->flags;
         in.resourceType       = infoIn->resourceType;
@@ -512,6 +514,27 @@ inline IOReturn callGetSurfaceInfo2(void* alignMgr, DcnAddr2ComputeSurfInfoIn* i
     void* vtable = memberAt<void*>(alignMgr, 0U);
     return memberAt<IOReturn (*)(void*, DcnAddr2ComputeSurfInfoIn*, DcnAddr2ComputeSurfInfoOut*)>(vtable, 0x130U)(
         alignMgr, in, out);
+}
+
+/**
+ * @brief Computes Addr2 surface geometry with automatic SW_LINEAR fallback.
+ *
+ * @param[in]     alignMgr AMDHWAlignManager instance.
+ * @param[in,out] in       Surface request; swizzleMode is updated to SW_LINEAR (0) if fallback runs.
+ * @param[out]    out      Computed pitch, height, and alignment parameters.
+ *
+ * @return kIOReturnSuccess on success, or the Addr2 error status if fallback also fails.
+ */
+inline IOReturn callGetSurfaceInfo2WithLinearFallback(void* alignMgr, DcnAddr2ComputeSurfInfoIn& in,
+                                                      DcnAddr2ComputeSurfInfoOut& out) {
+    constexpr uint32_t kAddr2SwizzleLinear = 0U;
+    IOReturn ret                           = callGetSurfaceInfo2(alignMgr, &in, &out);
+    if (ret != kIOReturnSuccess && in.swizzleMode != kAddr2SwizzleLinear) {
+        out            = {};
+        in.swizzleMode = kAddr2SwizzleLinear;
+        ret            = callGetSurfaceInfo2(alignMgr, &in, &out);
+    }
+    return ret;
 }
 
 inline uint32_t callGetAddrFormat(void* alignMgr, DcnPixelMode mode) {
@@ -551,11 +574,12 @@ inline void wrapAlignGetSurfaceInfo(void* self, DcnSurfaceInfoStruct* pStruct) {
     if (pStruct == nullptr || self == nullptr) {
         return;
     }
-    pStruct->outWidth  = 0U;
-    pStruct->outHeight = 0U;
     if (pStruct->version != 1U || pStruct->revision != 0U || pStruct->sizeOf != sizeof(DcnSurfaceInfoStruct)) {
         return;
     }
+    pStruct->outWidth      = 0U;
+    pStruct->outHeight     = 0U;
+    pStruct->outTilingMode = 0U;
 
     DcnAddr2ComputeSurfInfoIn in {};
     in.width         = pStruct->inWidth;
@@ -568,7 +592,8 @@ inline void wrapAlignGetSurfaceInfo(void* self, DcnSurfaceInfoStruct* pStruct) {
     in.swizzleMode   = getPreferredSwizzleMode2(self, &in);
 
     DcnAddr2ComputeSurfInfoOut out {};
-    if (callGetSurfaceInfo2(self, &in, &out) == kIOReturnSuccess) {
+    const IOReturn surfRet = callGetSurfaceInfo2WithLinearFallback(self, in, out);
+    if (surfRet == kIOReturnSuccess && out.pitch <= UINT16_MAX && out.height <= UINT16_MAX) {
         pStruct->outWidth      = static_cast<uint16_t>(out.pitch);
         pStruct->outHeight     = static_cast<uint16_t>(out.height);
         pStruct->outTilingMode = in.swizzleMode;
@@ -656,15 +681,16 @@ inline DcnAtiFormat wrapGetPixelFormat(void* self, DcnPixelMode mode) {
         return reinterpret_cast<DcnAtiFormat (*)(void*, DcnPixelMode)>(gOrgGetPixelFormat)(self, mode);
     }
     switch (mode) {
-        case DcnPixelMode::C8:
+        case DcnPixelMode::C8_8_8_8:
             return DcnAtiFormat::BGRA8;
         case DcnPixelMode::C2_10_10_10:
             return DcnAtiFormat::ARGB2101010;
         case DcnPixelMode::C16_16_16_16:
-            return DcnAtiFormat::BGRA16;
+            return DcnAtiFormat::RGBA16F;
         case DcnPixelMode::C5_6_5:
         case DcnPixelMode::C1_5_5_5:
             return DcnAtiFormat::ARGB1555;
+        case DcnPixelMode::C8:
         default:
             return DcnAtiFormat::Luminance8;
     }
@@ -706,6 +732,9 @@ inline bool wrapWriteFlipParameters(void* self, DcnPipeFlip* flip, uint32_t fbIn
             break;
         case DcnAtiFormat::RGBA16F:
             next.dcn.surfaceFormat = DcnSurfacePixelFormat::ABGR16161616F;
+            break;
+        case DcnAtiFormat::BGRA16:
+            next.dcn.surfaceFormat = DcnSurfacePixelFormat::ARGB16161616;
             break;
         case DcnAtiFormat::ABGR2101010:
             next.dcn.surfaceFormat = DcnSurfacePixelFormat::ABGR2101010;
@@ -1037,10 +1066,11 @@ inline bool wrapGetDisplayInfo(void* self, uint32_t fbIndex, bool isCrtEnabled, 
             in.numSlices     = 1U;
             in.flags.display = 1U;
             in.swizzleMode   = getPreferredSwizzleMode2(alignMgr, &in);
+            const IOReturn surfRet = callGetSurfaceInfo2WithLinearFallback(alignMgr, in, surfOuts[fbIndex]);
             memberAt<uint32_t[kMaxHwPipes]>(self, 0x3E0U)[fbIndex] = in.swizzleMode;
             memberAt<uint32_t[kMaxHwPipes]>(self, 0x410U)[fbIndex] = in.swizzleMode;
             memberAt<uint32_t[kMaxHwPipes]>(self, 0x3F8U)[fbIndex] = in.resourceType;
-            if (callGetSurfaceInfo2(alignMgr, &in, &surfOuts[fbIndex]) == kIOReturnSuccess) {
+            if (surfRet == kIOReturnSuccess) {
                 fbInfo->size = fbInfo->pitch * surfOuts[fbIndex].height * hwSpec.bytesPerPixel;
             }
         }
@@ -1068,7 +1098,8 @@ inline bool wrapGetDisplayInfo(void* self, uint32_t fbIndex, bool isCrtEnabled, 
             in.numSlices     = 1U;
             in.flags.display = 1U;
             DcnAddr2ComputeSurfInfoOut out {};
-            if (callGetSurfaceInfo2(alignMgr, &in, &out) == kIOReturnSuccess) {
+            const IOReturn scaledRet = callGetSurfaceInfo2WithLinearFallback(alignMgr, in, out);
+            if (scaledRet == kIOReturnSuccess) {
                 fbInfo->savedSize = static_cast<uint64_t>(out.height) * out.pitch * hwSpec.bytesPerPixel;
             }
         }
@@ -1240,16 +1271,54 @@ public:
             "__ZNK4Addr2V23Lib31Addr2GetPreferredSurfaceSettingEPK39_ADDR2_GET_PREFERRED_SURF_SETTING_INPUTP40_"
             "ADDR2_GET_PREFERRED_SURF_SETTING_OUTPUT";
 
-        if (const auto addr50 = PatchUtils::solveSymbolOrPattern(patcher, id, kPrefSym, slide, size, kPref50, nullptr,
-                                                                 sizeof(kPref50));
-            addr50 != 0) {
-            gAddr2GetPref50 = reinterpret_cast<decltype(gAddr2GetPref50)>(addr50);
-        } else if (const auto addr44 = PatchUtils::solveSymbolOrPattern(patcher, id, kPrefSym, slide, size, kPref44,
-                                                                        nullptr, sizeof(kPref44));
-                   addr44 != 0) {
-            gAddr2GetPref44 = reinterpret_cast<decltype(gAddr2GetPref44)>(addr44);
-        }
+        const auto prefSymAddr = patcher.solveSymbol(id, kPrefSym, slide, size);
         patcher.clearError();
+        constexpr size_t kAddr2PrefPrologueScanBytes = 32U;
+        constexpr uint8_t kAddr2PrefInSize44         = static_cast<uint8_t>(sizeof(DcnAddr2PrefSurfIn44));
+        constexpr uint8_t kAddr2PrefInSize50         = static_cast<uint8_t>(sizeof(DcnAddr2PrefSurfIn50));
+        static constexpr uint8_t kCmpRsiSize44Pat[]  = {0x83U, 0x3EU, kAddr2PrefInSize44}; // cmp dword [rsi], 0x44
+        static constexpr uint8_t kCmpRsiSize50Pat[]  = {0x83U, 0x3EU, kAddr2PrefInSize50}; // cmp dword [rsi], 0x50
+        auto findUniqueInImage = [&](const uint8_t* pat, size_t patLen) -> mach_vm_address_t {
+            if (slide == 0 || size > (UINT64_MAX - slide) || size < patLen) {
+                return 0;
+            }
+            const auto* base = reinterpret_cast<const uint8_t*>(slide);
+            const auto* hit  = PatchUtils::findPattern(base, size, pat, nullptr, patLen);
+            if (hit == nullptr) {
+                return 0;
+            }
+            const size_t nextOff = static_cast<size_t>(hit - base) + 1U;
+            if (nextOff <= size - patLen &&
+                PatchUtils::findPattern(base + nextOff, size - nextOff, pat, nullptr, patLen) != nullptr) {
+                return 0;
+            }
+            return reinterpret_cast<mach_vm_address_t>(hit);
+        };
+        if (prefSymAddr != 0) {
+            bool is44 = false;
+            bool is50 = false;
+            if (slide != 0 && size <= (UINT64_MAX - slide) && prefSymAddr >= slide &&
+                size >= kAddr2PrefPrologueScanBytes && (prefSymAddr - slide) <= (size - kAddr2PrefPrologueScanBytes)) {
+                const auto* code = reinterpret_cast<const uint8_t*>(prefSymAddr);
+                is44 = PatchUtils::findPattern(code, kAddr2PrefPrologueScanBytes, kCmpRsiSize44Pat, nullptr,
+                                               sizeof(kCmpRsiSize44Pat)) != nullptr;
+                is50 = PatchUtils::findPattern(code, kAddr2PrefPrologueScanBytes, kCmpRsiSize50Pat, nullptr,
+                                               sizeof(kCmpRsiSize50Pat)) != nullptr;
+            }
+            if (is44 && !is50) {
+                gAddr2GetPref44 = reinterpret_cast<decltype(gAddr2GetPref44)>(prefSymAddr);
+            } else if (is50 && !is44) {
+                gAddr2GetPref50 = reinterpret_cast<decltype(gAddr2GetPref50)>(prefSymAddr);
+            } else {
+                // Unknown codegen: try 0x50 first, then fall back to 0x44 in getPreferredSwizzleMode2.
+                gAddr2GetPref50 = reinterpret_cast<decltype(gAddr2GetPref50)>(prefSymAddr);
+                gAddr2GetPref44 = reinterpret_cast<decltype(gAddr2GetPref44)>(prefSymAddr);
+            }
+        } else if (const auto hit50 = findUniqueInImage(kPref50, sizeof(kPref50)); hit50 != 0) {
+            gAddr2GetPref50 = reinterpret_cast<decltype(gAddr2GetPref50)>(hit50);
+        } else if (const auto hit44 = findUniqueInImage(kPref44, sizeof(kPref44)); hit44 != 0) {
+            gAddr2GetPref44 = reinterpret_cast<decltype(gAddr2GetPref44)>(hit44);
+        }
 
         // 2. Resolve AMDHWDisplay::init
         gOrgHwDisplayInit = patcher.solveSymbol(

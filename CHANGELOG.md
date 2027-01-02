@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.7.6] - Unreleased
 ### Fixed
+- Fixed DCN 8/16-bpc scanout format mappings (`BGRA8`, `RGBA16F`, `ARGB16161616`), `Addr2` `0x44`/`0x50` prologue detection, and `SW_LINEAR` surface fallback (`DcnDisplayX5000`).
 - Recomputed RLC v2.1 save/restore slice offsets (`cntl` / `gpm` / `srm`) in `parseRlcV21Slices()` when a firmware header's offsets overlap the primary RLC ucode payload, fixing `raven2_rlc.bin` (`13852/14460/15772` shifted `-0x3200` bytes into the ucode region → `26652/27260/28572` following `reg_list`), which caused PSP `0xffff300f` (`TEE_ERROR_SIGNATURE_INVALID`) boot panics on Raven2 (e.g. Athlon Silver 3050U) APUs.
 - Suppressed false-positive `AmdRadeonController::notify(7)` (`DAL::surpriseRemoval()`) on the matched integrated APU so transient pre-`TTL::powerUp()` `0xFFFFFFFF` MMIO reads after an intermediate `DarkWake` no longer latch `isHwAttached` (`0x5F18` bit `0x08`) offline (`DisplayX6000`). Other events (`doWake`, `doSleep`, `setDisplayMode`) and non-APU controllers (eGPUs / AMD dGPUs) remain unaffected.
 
